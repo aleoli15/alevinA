@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-11-26",
+ "actualizado": "2026-12-03",
  "partidos": [
   {
    "id": "6jts0682ujskhbhn82hucn6n74",
@@ -123,15 +123,15 @@
    "formato": "mini"
   },
   {
-   "id": "59c7tdsl5reierbngb7h4krb1k",
-   "fecha": "2026-11-29",
-   "hora": "12:15",
-   "rival": "CB Peligros",
-   "cond": "V",
-   "comp": "Liga Infantil",
-   "jornada": "7",
-   "lugar": "Polideportivo Municipal Peligros, C/ Pintor Murillo 56, 18210 Peligros",
-   "formato": "inf"
+   "id": "2te8llqvh5f5csf6qjnbp6o2b9",
+   "fecha": "2026-12-12",
+   "hora": "13:30",
+   "rival": "Ciudad de Córdoba",
+   "cond": "L",
+   "comp": "Amistoso",
+   "jornada": "",
+   "lugar": "CD Estadio de la Juventud, C/ Jesse Owens s/n, 18016 Granada",
+   "formato": "mini"
   },
   {
    "id": "34gu8pbrk0hu7aevejflh14p40",
@@ -168,7 +168,7 @@
   },
   {
    "id": "nkb263j1o0uh84ot2fbunmvvvo",
-   "fecha": "2026-12-26",
+   "fecha": "2027-01-09",
    "hora": "12:00",
    "rival": "CD Basket Vegas",
    "cond": "V",
@@ -176,6 +176,17 @@
    "jornada": "10",
    "lugar": "Pabellón Municipal Belicena \"Ángela Ortiz\", Vial de la Vega 91, 18101 Belicena",
    "formato": "mini"
+  },
+  {
+   "id": "59c7tdsl5reierbngb7h4krb1k",
+   "fecha": "2027-01-10",
+   "hora": "12:00",
+   "rival": "CB Peligros",
+   "cond": "V",
+   "comp": "Liga Infantil",
+   "jornada": "7",
+   "lugar": "Polideportivo Municipal Peligros, C/ Pintor Murillo 56, 18210 Peligros",
+   "formato": "inf"
   }
  ]
 }
