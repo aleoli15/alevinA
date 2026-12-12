@@ -48,6 +48,7 @@ nav div{max-width:820px;margin:0 auto;display:flex}
 nav button{flex:1;border:0;background:none;color:#a9abae;font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:15px 4px 14px;border-top:3px solid transparent}
 nav button.on{color:#fff;border-top-color:var(--red)}
 
+.inv{display:flex;gap:12px;align-items:center;margin-bottom:10px}.invqr{width:118px;height:118px;flex:none;background:#fff;border-radius:8px;padding:2px}.invqr svg{width:100%;height:100%;display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
 h2{font-size:13px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;margin:0 0 10px;padding-left:9px;border-left:5px solid var(--red);line-height:1.2}
 .sub{color:var(--mute);font-size:13px}
@@ -247,6 +248,7 @@ table.tp{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
   <main id="main"></main>
 </div>
 <nav><div id="nav"></div></nav>
+<script src="qrcode.js"></script>
 <script>
 (function(){
 "use strict";
@@ -830,12 +832,22 @@ function vRules(){
   });
   return h+'</div><button class="btn ghost block" data-a="rulereset">Restablecer valores de '+(inf?"infantil":"minibasket")+'</button>';
 }
+function appUrl(){return location.origin+location.pathname.replace(/index\.html$/,"");}
+function invCard(){
+  var url=appUrl(),qr="";
+  try{if(window.qrcode){var q=qrcode(0,"M");q.addData(url);q.make();qr=q.createSvgTag({cellSize:5,margin:2,scalable:true});}}catch(e){}
+  return '<div class="card"><h2>Invitar a un compañero</h2><div class="inv">'+(qr?'<div class="invqr">'+qr+'</div>':'')+'<div style="flex:1;min-width:0"><p class="sub" style="margin:0 0 6px">Que escanee el código con la cámara o mándale el enlace por WhatsApp.</p><p style="margin:0 0 10px;font-size:13px;word-break:break-all">'+esc(url)+'</p><div class="row"><button class="btn dark" data-a="invcopy" style="flex:1">Copiar enlace</button>'+(navigator.share?'<button class="btn ghost" data-a="invshare" style="flex:1">Enviar…</button>':'')+'</div></div></div>'
+   +'<div class="rule"><b>1 · Abrir</b><p>Abre el enlace en Safari (en Android, en Chrome).</p></div>'
+   +'<div class="rule"><b>2 · Instalar</b><p>En iPhone o iPad pulsa Compartir y elige «Añadir a pantalla de inicio». En Android, menú › «Instalar aplicación».</p></div>'
+   +'<div class="rule"><b>3 · Entrar</b><p>Abre la app desde el icono, escribe su correo y entra con el enlace que le llega por email.</p></div>'
+   +'<div class="rule"><b>Acceso</b><p>Solo pueden entrar los correos autorizados del equipo. Para dar acceso a alguien nuevo hay que añadir su correo.</p></div></div>';
+}
 function vSettings(){
   var h='<div class="card"><h2>Cuenta y sincronización</h2><div class="rule"><b>Usuario</b><p>'+esc(ui.user)+'</p></div><div class="rule"><b>Estado</b><p id="synctxt">'+esc(ui.syncTxt)+'</p></div><div class="row" style="margin-top:10px">'+(ui.confirm==="out"?'<button class="btn danger" data-a="salir" style="flex:1">¿Seguro? Cerrar sesión</button>':'<button class="btn ghost" data-a="asksalir" style="flex:1">Cerrar sesión</button>')+'</div></div>';
   h+='<div class="card"><h2>Copia de seguridad</h2><p class="sub" style="margin:0 0 10px">Los datos se sincronizan entre los dispositivos del equipo. Importar una copia sustituye los datos de todos.</p><div class="row"><button class="btn dark" data-a="exportar" style="flex:1">Exportar copia</button><label class="btn ghost" style="flex:1;text-align:center">Importar copia<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>';
   h+='<div class="card"><h2>Partidos del calendario</h2><p class="sub" style="margin:0 0 10px">Añade los partidos de un archivo de calendario. Los que ya existan (misma fecha y rival) no se duplican.</p><label class="btn ghost block" style="text-align:center">Importar partidos<input type="file" id="impm" accept="application/json,.json" hidden></label></div>';
   h+='<div class="card"><h2>Equipo y normativa</h2><label class="f" style="margin-bottom:12px">Nombre del equipo en marcador y mensajes<input type="text" data-team="nombre" value="'+esc(equipo())+'" autocomplete="off"></label><button class="btn ghost block" data-a="tab" data-v="normativa">Ver normativa y valores</button></div>';
-  h+='<div class="card"><h2>Instalar en el móvil</h2><div class="rule"><b>iPhone</b><p>Abre la app en Safari, pulsa Compartir y elige «Añadir a pantalla de inicio».</p></div><div class="rule"><b>Android</b><p>Abre la app en Chrome, pulsa el menú y elige «Instalar aplicación».</p></div></div>';
+  h+=invCard();
   h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
   h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos Alevín A · versión 1.10<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p></div>';
   return h;
@@ -852,6 +864,8 @@ document.addEventListener("click",function(e){
   if(a!=="askdel"&&a!=="asklimpiar"&&a!=="askdelp"&&a!=="asksalir"&&a!=="askproponer"&&a!=="askfin")ui.confirm=null;
   switch(a){
     case"recargar":location.reload();return;
+    case"invcopy":(function(u){var ok=function(){toast("Enlace copiado");},ko=function(){toast(u);};try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(ok,ko);else ko();}catch(err){ko();}})(appUrl());return;
+    case"invshare":try{navigator.share({title:document.title,text:document.title+". Ábrela en Safari y pulsa Compartir › Añadir a pantalla de inicio:",url:appUrl()}).catch(function(){});}catch(err){}return;
     case"limpiarcache":try{var pr=[];if(navigator.serviceWorker)pr.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister();}));}));if(window.caches)pr.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}));Promise.all(pr).then(function(){location.replace(location.pathname+"?v="+Date.now());},function(){location.reload();});}catch(x){location.reload();}return;
     case"tab":if(ui.tab==="plantilla")save();ui.pid=null;ui.tab=v;if(v==="partidos")ui.mid=null;keep=false;break;
     case"volver":ui.mid=null;keep=false;break;
