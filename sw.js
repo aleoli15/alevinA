@@ -1,6 +1,6 @@
 // Partidos Alevín A — funcionamiento sin conexión
-var CACHE = "alevin-a-v16";
-var FILES = ["./", "index.html", "sync.js", "manifest.webmanifest", "qrcode.js", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+var CACHE = "alevin-a-v17";
+var FILES = ["./", "index.html", "sync.js", "manifest.webmanifest", "qrcode.js", "ao15.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
