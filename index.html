@@ -69,6 +69,16 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid v
 .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
 .btn.danger{background:#fff;color:var(--bad);border:1px solid var(--bad)}
 .btn.block{display:block;width:100%}
+.btn.sm{padding:8px 12px;font-size:13px}
+.eqr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.eqr.on{border-color:var(--red);box-shadow:inset 3px 0 0 var(--red)}
+.eqh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.eqm{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 10px;font-size:13px;max-width:100%;word-break:break-all}
+.chip .x{border:0;background:none;color:var(--bad);font-weight:800;padding:2px 6px;font-size:13px}
+.addx{display:flex;gap:8px;align-items:center}.addx .inp{margin-top:0;flex:1;min-width:0}
+.eqnew{border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.lb2{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin-bottom:8px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 
 .dot{flex:none;width:11px;height:11px;border-radius:50%;background:#b9bbbd}
@@ -287,7 +297,7 @@ function blank(){
 /* Partidos del calendario «ALEVIN FCBG»: se leen de partidos.json (generado desde Google Calendar).
    Se crean los futuros que falten; si ya existe uno con la misma fecha y rival, se enlaza con el evento. */
 function importCal(){
-  if(ui.auth!=="in"||typeof fetch!=="function")return;
+  if(ui.auth!=="in"||typeof fetch!=="function"||!esAlevinA())return;
   fetch("partidos.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(d){
     if(!d||!Array.isArray(d.partidos))return;
     var ch=0,off=S.calOff||{},t0=hoy();
@@ -311,7 +321,10 @@ function importCal(){
 }
 function newMatch(){var m=blank();S.matches.push(m);save();return m;}
 function hoy(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
-function equipo(){return S.nombre||"Alevín A Masc";}
+function equipo(){return S.nombre||(esAlevinA()?"Alevín A Masc":etiqueta());}
+function esAlevinA(){return!A.teamId||A.teamId==="alevin-a";}
+function etiqueta(){return S.titulo||(esAlevinA()?"Alevín A":"Mi equipo");}
+function subT(){return etiqueta()+" · Temporada 2026/27";}
 /* Formato del partido: "mini" (6 sextos), "inf" (4 periodos) o "libre" (sin comprobar normativa). */
 function fmt(m){
   if(m.formato)return m.formato;
@@ -547,17 +560,17 @@ function render(){
   var m=ui.tab==="partidos"?match():null;
   var hd='<img src="'+LOGO+'" alt="Fundación CB Granada">';
   if(ui.auth!=="in"){
-    $("hd").innerHTML=hd+'<div class="h-t"><b>Partidos</b><span>Alevín A · Temporada 2026/27</span></div>';
+    $("hd").innerHTML=hd+'<div class="h-t"><b>Partidos</b><span>'+esc(S.titulo||"Temporada 2026/27")+'</span></div>';
     $("nav").innerHTML="";document.querySelector("nav").style.display="none";
     $("main").innerHTML=ui.auth==="loading"?(ui.lento?'<div class="card"><h2>La app no termina de cargar</h2><p style="margin:0 0 12px;font-size:14px">'+(A.login?'Se ha cargado la app pero no responde la conexión con la nube. Comprueba que tienes internet.':'No se ha podido cargar la conexión con la nube. Puede ser una versión antigua guardada en el dispositivo o falta de conexión.')+'</p><button class="btn block" data-a="recargar">Recargar</button><button class="btn ghost block" data-a="limpiarcache" style="margin-top:8px">Borrar la versión guardada y recargar</button><p class="hint">Tus datos están en la nube: no se pierde nada.</p></div>':'<div class="card empty">Cargando…</div>'):vLogin();
     return;
   }
   document.querySelector("nav").style.display="";
   if(m){
-    hd+='<div class="h-t"><b>'+esc(m.rival?"vs "+m.rival:"Partido nuevo")+'</b><span>'+esc(fechaLarga(m)||"Alevín A · Temporada 2026/27")+'</span></div>'+dot()+'<button class="back" data-a="volver">Partidos</button>';
+    hd+='<div class="h-t"><b>'+esc(m.rival?"vs "+m.rival:"Partido nuevo")+'</b><span>'+esc(fechaLarga(m)||subT())+'</span></div>'+dot()+'<button class="back" data-a="volver">Partidos</button>';
   }else{
     var t={partidos:"Partidos",temporada:"Temporada",plantilla:"Plantilla",normativa:"Normativa",ajustes:"Ajustes"}[ui.tab];
-    hd+='<div class="h-t"><b>'+t+'</b><span>Alevín A · Temporada 2026/27</span></div>'+dot();
+    hd+='<div class="h-t"><b>'+t+'</b><span>'+esc(subT())+'</span></div>'+dot();
   }
   $("hd").innerHTML=hd;
   $("nav").innerHTML=[["partidos","Partidos"],["temporada","Temporada"],["plantilla","Plantilla"],["ajustes","Ajustes"]].map(function(x){
@@ -573,13 +586,36 @@ function render(){
 }
 function dot(){return'<span id="dot" class="dot '+ui.sync+'" role="img" aria-label="'+esc(ui.syncTxt)+'" title="'+esc(ui.syncTxt)+'"></span>';}
 function vLogin(){
-  var h='<form id="lf" class="card login"><h2>Iniciar sesión</h2>';
+  var md=ui.lmode||"in",tt={in:"Iniciar sesión",new:"Crear contraseña",reset:"Recuperar contraseña"}[md];
+  var h='<form id="lf" class="card login"><h2>'+tt+'</h2>';
   if(ui.loginErr)h+='<div class="err" role="alert">'+esc(ui.loginErr)+'</div>';
-  h+='<label class="f">Correo<input type="email" id="le" autocomplete="username" autocapitalize="none" required></label>';
-  h+='<label class="f">Contraseña<input type="password" id="lp" autocomplete="current-password" required></label>';
-  h+='<button class="btn block" type="submit" '+(ui.loginBusy?"disabled":"")+'>'+(ui.loginBusy?"Entrando…":"Entrar")+'</button>';
-  return h+'<p class="hint">Entra con el usuario que te ha dado el entrenador del equipo. La primera vez hace falta conexión a internet.</p></form>';
+  if(ui.loginInfo)h+='<div class="estado ok" role="status">'+esc(ui.loginInfo)+'</div>';
+  h+='<label class="f">Correo<input type="email" id="le" autocomplete="username" autocapitalize="none" required value="'+esc(ui.lemail||"")+'"></label>';
+  if(md!=="reset")h+='<label class="f">'+(md==="new"?"Elige una contraseña (mínimo 6 caracteres)":"Contraseña")+'<input type="password" id="lp" autocomplete="'+(md==="new"?"new-password":"current-password")+'" required'+(md==="new"?' minlength="6"':'')+'></label>';
+  h+='<button class="btn block" type="submit" '+(ui.loginBusy?"disabled":"")+'>'+(ui.loginBusy?"Un momento…":{in:"Entrar",new:"Crear y entrar",reset:"Enviar correo"}[md])+'</button>';
+  if(md==="in")h+='<div class="row" style="margin-top:10px"><button type="button" class="btn ghost" data-a="lmode" data-v="new" style="flex:1">Primera vez: crear contraseña</button><button type="button" class="btn ghost" data-a="lmode" data-v="reset" style="flex:1">He olvidado la contraseña</button></div>';
+  else h+='<button type="button" class="btn ghost block" data-a="lmode" data-v="in" style="margin-top:10px">Volver a iniciar sesión</button>';
+  return h+'<p class="hint">'+(md==="new"?'Usa el correo que le has dado al coordinador. Hasta que te dé acceso no verás los datos del equipo.':'La primera vez hace falta conexión a internet.')+'</p></form>';
 }
+/* Equipos del club: solo el coordinador. */
+function vEquipos(){
+  var h='<div class="card"><h2>Equipos del club</h2>';
+  if(!ui.eqs){h+='<p class="sub" style="margin:0">'+(ui.eqErr?esc(ui.eqErr):'Cargando equipos…')+'</p>'+(ui.eqErr?'<button class="btn ghost block" data-a="eqload" style="margin-top:10px">Reintentar</button>':'')+'</div>';if(!ui.eqErr&&!ui.eqBusy)setTimeout(cargarEquipos,0);return h;}
+  ui.eqs.forEach(function(t){
+    var act=t.id===A.teamId;
+    h+='<div class="eqr'+(act?" on":"")+'"><div class="eqh"><b>'+esc(t.titulo)+'</b>'+(act?'<span class="sub">En uso</span>':'<button class="btn sm" data-a="eqopen" data-v="'+esc(t.id)+'">Abrir</button>')+'</div>';
+    if(t.id==="alevin-a")h+='<p class="sub" style="margin:4px 0 0">Tú, Juan y Curro.</p>';
+    else{
+      h+='<div class="eqm">'+(t.miembros.length?t.miembros.map(function(e){return'<span class="chip">'+esc(e)+(ui.confirm==="eqdel:"+e?'<button data-a="eqdel" data-v="'+esc(e)+'" class="x">¿Quitar?</button>':'<button data-a="askeqdel" data-v="'+esc(e)+'" class="x" aria-label="Quitar acceso">×</button>')+'</span>';}).join(""):'<span class="sub">Sin entrenadores todavía.</span>')+'</div>';
+      h+='<div class="addx"><input class="inp" type="email" id="eqa_'+esc(t.id)+'" placeholder="Correo de otro entrenador" autocapitalize="none"><button class="btn ghost sm" data-a="eqadd" data-v="'+esc(t.id)+'">Dar acceso</button></div>';
+    }
+    h+='</div>';
+  });
+  h+='<div class="eqnew"><div class="lb2">Nuevo equipo</div><label class="f">Nombre del equipo<input id="eqn" placeholder="Ej.: Alevín B" autocomplete="off"></label><label class="f">Correo del entrenador<input id="eqe" type="email" autocapitalize="none" placeholder="correo@gmail.com"></label><button class="btn block" data-a="eqnew" '+(ui.eqBusy?"disabled":"")+'>Crear equipo</button></div>';
+  return h+'<p class="hint">Cada entrenador solo ve su equipo: plantilla, partidos y estadísticas. Tú puedes abrir cualquiera desde aquí.</p></div>';
+}
+function cargarEquipos(){if(!A.equipos)return;ui.eqBusy=true;ui.eqErr="";A.equipos().then(function(l){ui.eqs=l;ui.eqBusy=false;if(ui.tab==="ajustes")rerenderKeepScroll();},function(e){ui.eqBusy=false;ui.eqErr=(e&&e.code==="permission-denied")?"Falta actualizar las reglas de Firebase para gestionar equipos.":"No se han podido cargar los equipos. Comprueba la conexión.";if(ui.tab==="ajustes")rerenderKeepScroll();});}
+function titulos(){var t=etiqueta();try{document.title="Partidos "+t;var mt=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(mt)mt.setAttribute("content",t);}catch(e){}}
 function fechaLarga(m){
   var p=/^(\d{4})-(\d{2})-(\d{2})$/.exec(m.fecha||"");if(!p)return"";
   var s=(+p[3])+" "+MESES[+p[2]-1]+" "+p[1];
@@ -839,8 +875,8 @@ function invCard(){
   return '<div class="card"><h2>Invitar a un compañero</h2><div class="inv">'+(qr?'<div class="invqr">'+qr+'</div>':'')+'<div style="flex:1;min-width:0"><p class="sub" style="margin:0 0 6px">Que escanee el código con la cámara o mándale el enlace por WhatsApp.</p><p style="margin:0 0 10px;font-size:13px;word-break:break-all">'+esc(url)+'</p><div class="row"><button class="btn dark" data-a="invcopy" style="flex:1">Copiar enlace</button>'+(navigator.share?'<button class="btn ghost" data-a="invshare" style="flex:1">Enviar…</button>':'')+'</div></div></div>'
    +'<div class="rule"><b>1 · Abrir</b><p>Abre el enlace en Safari (en Android, en Chrome).</p></div>'
    +'<div class="rule"><b>2 · Instalar</b><p>En iPhone o iPad pulsa Compartir y elige «Añadir a pantalla de inicio». En Android, menú › «Instalar aplicación».</p></div>'
-   +'<div class="rule"><b>3 · Entrar</b><p>Abre la app desde el icono, escribe su correo y entra con el enlace que le llega por email.</p></div>'
-   +'<div class="rule"><b>Acceso</b><p>Solo pueden entrar los correos autorizados del equipo. Para dar acceso a alguien nuevo hay que añadir su correo.</p></div></div>';
+   +'<div class="rule"><b>3 · Entrar</b><p>Abre la app desde el icono. La primera vez pulsa «Crear contraseña», escribe su correo y elige una contraseña.</p></div>'
+   +'<div class="rule"><b>Acceso</b><p>Solo ven los datos del equipo los correos autorizados. El coordinador da acceso desde Ajustes › Equipos del club.</p></div></div>';
 }
 function vSettings(){
   var h='<div class="card"><h2>Cuenta y sincronización</h2><div class="rule"><b>Usuario</b><p>'+esc(ui.user)+'</p></div><div class="rule"><b>Estado</b><p id="synctxt">'+esc(ui.syncTxt)+'</p></div><div class="row" style="margin-top:10px">'+(ui.confirm==="out"?'<button class="btn danger" data-a="salir" style="flex:1">¿Seguro? Cerrar sesión</button>':'<button class="btn ghost" data-a="asksalir" style="flex:1">Cerrar sesión</button>')+'</div></div>';
@@ -848,8 +884,9 @@ function vSettings(){
   h+='<div class="card"><h2>Partidos del calendario</h2><p class="sub" style="margin:0 0 10px">Añade los partidos de un archivo de calendario. Los que ya existan (misma fecha y rival) no se duplican.</p><label class="btn ghost block" style="text-align:center">Importar partidos<input type="file" id="impm" accept="application/json,.json" hidden></label></div>';
   h+='<div class="card"><h2>Equipo y normativa</h2><label class="f" style="margin-bottom:12px">Nombre del equipo en marcador y mensajes<input type="text" data-team="nombre" value="'+esc(equipo())+'" autocomplete="off"></label><button class="btn ghost block" data-a="tab" data-v="normativa">Ver normativa y valores</button></div>';
   h+=invCard();
-  h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos Alevín A · versión 1.10<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  if(A.isAdmin)h+=vEquipos();
+  if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.11<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
@@ -920,6 +957,13 @@ document.addEventListener("click",function(e){
     case"exportar":exportar();return;
     case"asksalir":ui.confirm="out";rerenderKeepScroll();return;
     case"salir":if(A.logout)A.logout();return;
+    case"lmode":ui.lemail=($("le")||{}).value||ui.lemail||"";ui.lmode=v;ui.loginErr="";ui.loginInfo="";render();return;
+    case"eqload":ui.eqErr="";cargarEquipos();break;
+    case"eqopen":if(A.cambiarEquipo){ui.mid=null;A.cambiarEquipo(v);toast("Equipo cambiado");}return;
+    case"askeqdel":ui.confirm="eqdel:"+v;break;
+    case"eqdel":A.quitarMiembro(v).then(function(){toast("Acceso quitado");cargarEquipos();},function(){toast("No se ha podido quitar");});return;
+    case"eqadd":(function(){var i=$("eqa_"+v),em=(i&&i.value||"").trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast("Escribe un correo válido");return;}A.addMiembro(v,em).then(function(){toast("Acceso dado a "+em);cargarEquipos();},function(){toast("No se ha podido dar acceso");});})();return;
+    case"eqnew":(function(){var n=($("eqn").value||"").replace(/\s+/g," ").trim(),em=($("eqe").value||"").trim().toLowerCase();if(!n){toast("Escribe el nombre del equipo");return;}if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast("El correo no es válido");return;}ui.eqBusy=true;rerenderKeepScroll();A.crearEquipo(n,em).then(function(){ui.eqBusy=false;toast("Equipo «"+n+"» creado");cargarEquipos();},function(){ui.eqBusy=false;toast("No se ha podido crear el equipo");rerenderKeepScroll();});})();return;
     default:return;
   }
   save();
@@ -962,7 +1006,7 @@ document.addEventListener("change",function(e){
     r.readAsText(t.files[0]);
   }
 });
-function rerenderHeader(){var m=match();if(!m)return;var b=document.querySelector(".h-t");if(b)b.innerHTML='<b>'+esc(m.rival?"vs "+m.rival:"Partido nuevo")+'</b><span>'+esc(fechaLarga(m)||"Alevín A · Temporada 2026/27")+'</span>';}
+function rerenderHeader(){var m=match();if(!m)return;var b=document.querySelector(".h-t");if(b)b.innerHTML='<b>'+esc(m.rival?"vs "+m.rival:"Partido nuevo")+'</b><span>'+esc(fechaLarga(m)||subT())+'</span>';}
 function copiar(txt){
   var ok=function(){toast("Mensaje copiado");},ko=function(){var t=$("wa");if(t){t.focus();t.select();}toast("Selecciona el texto y cópialo");};
   try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(ok,ko);else ko();}catch(e){ko();}
@@ -990,18 +1034,21 @@ function exportar(){
 document.addEventListener("submit",function(e){
   if(e.target.id!=="lf")return;e.preventDefault();
   if(!A.login){ui.loginErr="La sincronización no se ha cargado. Recarga la página con conexión.";render();return;}
-  var em=$("le").value,pw=$("lp").value;ui.loginBusy=true;ui.loginErr="";render();$("le").value=em;A.login(em,pw);
+  var em=$("le").value,pw=$("lp")?$("lp").value:"",md=ui.lmode||"in";ui.lemail=em;ui.loginBusy=true;ui.loginErr="";ui.loginInfo="";render();
+  if(md==="new")A.signup(em,pw);else if(md==="reset")A.resetPass(em);else A.login(em,pw);
 });
 function typing(){var a=document.activeElement;return!!a&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&a.type!=="file"));}
 document.addEventListener("focusout",function(){if(pendingRender)setTimeout(function(){if(pendingRender&&!typing())rerenderKeepScroll();},60);});
 A.check=check;A.stats=stats;A.minutosDe=minutosDe;A.F=F;A.proponer=proponer;A.acumulado=acumulado;A.waText=waText;A.ui=ui;A.render=render;
 A.getState=function(){return S;};
 var calHecho=false;
-A.setAuth=function(st,email){ui.auth=st;ui.user=email||"";ui.loginBusy=false;if(st!=="in"){ui.mid=null;ui.tab="partidos";calHecho=false;}render();if(st==="in")setTimeout(importCal,1500);};
-A.loginResult=function(err){ui.loginBusy=false;ui.loginErr=err||"";if(err)render();};
+A.setAuth=function(st,email){ui.auth=st;ui.lmode="in";ui.loginInfo="";ui.user=email||"";ui.loginBusy=false;if(st!=="in"){ui.mid=null;ui.tab="partidos";calHecho=false;}render();if(st==="in")setTimeout(importCal,1500);};
+A.loginResult=function(err,info){ui.loginBusy=false;ui.loginErr=err||"";ui.loginInfo=info||"";if(info)ui.lmode="in";if(err||info)render();};
+A.teamId=null;A.isAdmin=false;
+A.setTeam=function(id,admin){A.teamId=id;A.isAdmin=!!admin;calHecho=false;ui.eqs=null;titulos();if(ui.auth==="in")render();};
 A.setSync=function(code,txt){ui.sync=code;ui.syncTxt=txt;var d=$("dot");if(d){d.className="dot "+code;d.title=txt;d.setAttribute("aria-label",txt);}var t=$("synctxt");if(t)t.textContent=txt;};
 A.applyRemote=function(team,matches){
-  S.roster=team.roster||[];S.rules=Object.assign({},RULES,team.rules||{});S.rulesInf=Object.assign({},RULES_INF,team.rulesInf||{});S.seq=team.seq||S.roster.length;S.nombre=team.nombre||"";S.calOff=team.calOff||{};S.matches=matches||[];
+  S.roster=team.roster||[];S.rules=Object.assign({},RULES,team.rules||{});S.rulesInf=Object.assign({},RULES_INF,team.rulesInf||{});S.seq=team.seq||S.roster.length;S.nombre=team.nombre||"";S.calOff=team.calOff||{};S.titulo=team.titulo||"";S.club=!!team.club;titulos();S.matches=matches||[];
   store();
   if(!calHecho){calHecho=true;setTimeout(importCal,50);}
   if(ui.mid&&!match()){ui.mid=null;}
