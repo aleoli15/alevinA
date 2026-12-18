@@ -70,7 +70,7 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid v
 .btn.danger{background:#fff;color:var(--bad);border:1px solid var(--bad)}
 .btn.block{display:block;width:100%}
 .btn.sm{padding:8px 12px;font-size:13px}
-.oin{width:56px;border:1px solid var(--line);border-radius:8px;padding:7px 6px;font-size:16px;text-align:center;background:#fff}
+.oin{width:72px;border:1px solid var(--line);border-radius:8px;padding:7px 6px;font-size:16px;text-align:center;background:#fff}
 table.ofi td{vertical-align:middle}
 .tw{overflow-x:auto}
 table.lect td,table.lect th{text-align:center;white-space:nowrap}table.lect td:nth-child(2){text-align:left}
@@ -368,7 +368,8 @@ function minutosDe(m){
   convocados(m).forEach(function(p){
     var a=sxOf(m,p.id),t=0;for(var s=0;s<g;s++)if(a[s])t+=pm;
     if(U[p.id])t+=k>5?pm*5/k:pm;
-    out[p.id]=t;
+    var of=ofMin(((m.ofi||{})[p.id]||{}).min);
+    out[p.id]=of!==null?of:t;
   });
   return out;
 }
@@ -657,6 +658,33 @@ function vList(){
 function ofMin(v){v=String(v==null?"":v).trim();if(!v)return null;var q=/^(\d{1,2})[:'](\d{1,2})$/.exec(v);if(q)return(+q[1])+(+q[2])/60;var n=parseFloat(v.replace(",","."));return isNaN(n)?null:n;}
 function ofNum(v){var n=parseInt(String(v==null?"":v).trim(),10);return isNaN(n)?null:n;}
 function tieneOfi(m){var o=m.ofi||{};return Object.keys(o).some(function(k){var x=o[k];return x&&(ofMin(x.min)!==null||ofNum(x.pts)!==null);});}
+
+/* Último periodo (cambios libres) a partir de los minutos oficiales: minutos FAB − minutos de los periodos marcados. */
+function fmmss(x){var t=Math.round(x*60),mm=Math.floor(Math.abs(t)/60),ss=Math.abs(t)%60;return(t<0?"−":"")+mm+":"+(ss<10?"0":"")+ss;}
+function ultimoOfi(m){
+  var X=F(m),pm=X.n===4?10:8,out={pl:[],avisos:[],cambios:0};
+  convocados(m).forEach(function(p){
+    var of=ofMin(((m.ofi||{})[p.id]||{}).min);if(of===null)return;
+    var a=sxOf(m,p.id),n=0;for(var s=0;s<X.reg;s++)if(a[s])n++;
+    var last=of-n*pm,jug=last>0.1;
+    if(last<-0.1)out.avisos.push("#"+p.num+" "+p.name.split(" ")[0]+": FAB da "+fmmss(of)+" y tiene "+n+" "+(n===1?X.u:X.U)+" marcados ("+n*pm+" min).");
+    else if(last>pm+0.1)out.avisos.push("#"+p.num+" "+p.name.split(" ")[0]+": FAB da "+fmmss(of)+", más de lo que cabe con "+n+" "+(n===1?X.u:X.U)+" marcados y el último.");
+    if(!!a[X.reg]!==jug)out.cambios++;
+    out.pl.push({p:p,of:of,n:n,last:Math.max(0,last),jug:jug});
+  });
+  return out;
+}
+function aplicarUltimo(m){var X=F(m),u=ultimoOfi(m),k=0;u.pl.forEach(function(x){var a=sxOf(m,x.p.id,true);var v=x.jug?1:0;if(a[X.reg]!==v){a[X.reg]=v;k++;}});return k;}
+function vUltimo(m){
+  var X=F(m),u=ultimoOfi(m);if(!u.pl.length)return"";
+  var h='<div class="card"><h2>'+(X.n===4?"4º periodo":"6º sexto")+' según FAB</h2><p class="sub" style="margin:0 0 10px">Minutos oficiales menos '+(X.n===4?"10 por periodo":"8 por sexto")+' marcado en la app: lo que queda es lo que jugó en el '+(X.n===4?"último periodo":"último sexto")+'.</p>';
+  if(u.avisos.length)h+='<div class="estado warn">Revisa '+(X.n===4?"los periodos":"los sextos")+' marcados:<br>'+u.avisos.map(esc).join("<br>")+'</div>';
+  h+='<table class="tp ofi"><thead><tr><th>Jugador</th><th>FAB</th><th>'+(X.n===4?"Per.":"Sextos")+'</th><th>Último</th></tr></thead><tbody>';
+  u.pl.forEach(function(x){h+='<tr><td><span class="nm"><b>'+x.p.num+'</b>'+esc(x.p.name)+'</span></td><td>'+fmmss(x.of)+'</td><td>'+x.n+'</td><td>'+(x.jug?'<b>'+fmmss(x.last)+'</b>':'<span class="sub">No juega</span>')+'</td></tr>';});
+  h+='</tbody></table>';
+  h+=u.cambios?'<button class="btn block" data-a="ofiult" style="margin-top:10px">Rellenar el '+(X.n===4?"último periodo":"último sexto")+' ('+u.cambios+(u.cambios===1?" cambio":" cambios")+')</button>':'<div class="estado ok" style="margin:10px 0 0">El '+(X.n===4?"último periodo":"último sexto")+' de la app ya coincide con los minutos oficiales.</div>';
+  return h+'</div>';
+}
 function vOficial(m){
   var C=convocados(m),L=C.length?C:sortedRoster(),o=m.ofi||{},h='';
   h+='<div class="card"><h2>Estadísticas oficiales</h2><p class="sub" style="margin:0 0 10px">Los datos de FAB Afición: haz una captura de la tabla de jugadores del partido y léela aquí. Revisa los números antes de guardar; también puedes escribirlos a mano.</p>';
@@ -664,6 +692,7 @@ function vOficial(m){
   if(ui.ocr&&ui.ocr.err)h+='<div class="estado bad" style="margin:10px 0 0">'+esc(ui.ocr.err)+'</div>';
   h+='</div>';
   if(ui.ocr&&ui.ocr.res&&ui.ocr.mid===m.id)h+=vLectura(m);
+  h+=vUltimo(m);
   h+='<div class="card"><h2>Jugadores</h2><table class="tp ofi"><thead><tr><th>Jugador</th><th>Min.</th><th>Pts</th><th>Faltas</th></tr></thead><tbody>';
   L.forEach(function(p){var x=o[p.id]||{};
     h+='<tr><td><span class="nm"><b>'+p.num+'</b>'+esc(p.name)+'</span></td>'+["min","pts","fal"].map(function(k){return'<td><input class="oin" inputmode="'+(k==="min"?"decimal":"numeric")+'" data-ofi="'+p.id+'|'+k+'" value="'+esc(x[k]==null?"":x[k])+'" placeholder="–" aria-label="'+{min:"Minutos",pts:"Puntos",fal:"Faltas"}[k]+' de '+esc(p.name)+'"></td>';}).join("")+'</tr>';});
@@ -867,7 +896,7 @@ function vTemporada(){
   });
   h+='</tbody></table><p class="hint">Toca un jugador para ver su ficha. Media de minutos del equipo: '+fmin(media)+'. En verde, quien supera la media en más de un 25 %; en ámbar, quien queda más de un 25 % por debajo. «Seguidos» son partidos consecutivos sin convocar hasta hoy.</p>';
   if(st.nOf)h+='<p class="hint">Puntos: de las estadísticas oficiales de FAB Afición ('+st.nOf+(st.nOf===1?' partido':' partidos')+' con datos).</p>';
-  h+='<p class="hint">Minutos: 8 por sexto y 10 por periodo de infantil. En el último periodo, con cambios libres, es una estimación: se reparte a partes iguales entre quienes participan. Solo cuentan los partidos con fecha de hoy o anterior y convocatoria marcada.</p></div>';
+  h+='<p class="hint">Minutos: si el partido tiene estadísticas oficiales de FAB, se usan los minutos reales. Si no, 8 por sexto y 10 por periodo de infantil. En el último periodo, con cambios libres, es una estimación: se reparte a partes iguales entre quienes participan. Solo cuentan los partidos con fecha de hoy o anterior y convocatoria marcada.</p></div>';
   return h;
 }
 function vFicha(pid){
@@ -988,7 +1017,7 @@ function vSettings(){
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.13<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.14<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
@@ -1063,7 +1092,8 @@ document.addEventListener("click",function(e){
     case"ocrok":(function(){if(!m||!ui.ocr||!ui.ocr.res)return;var R=ui.ocr.res,M=R.map,n=0;m.ofi=m.ofi||{};
       R.rows.forEach(function(r){var p=S.roster.filter(function(x){return x.num===r.num;})[0];if(!p)return;var o=m.ofi[p.id]=m.ofi[p.id]||{};
         if(M.min>=0&&r.nums[M.min]!=null)o.min=r.nums[M.min];if(M.pts>=0&&r.nums[M.pts]!=null)o.pts=r.nums[M.pts];if(M.fal>=0&&r.nums[M.fal]!=null)o.fal=r.nums[M.fal];n++;});
-      ui.ocr=null;save();toast(n?"Datos pasados de "+n+(n===1?" jugador":" jugadores")+". Revísalos.":"Ningún dorsal coincide con tu plantilla");})();break;
+      var ku=n?aplicarUltimo(m):0;ui.ocr=null;save();toast(n?"Datos pasados de "+n+(n===1?" jugador":" jugadores")+(ku?" · último "+F(m).u+" rellenado":"")+". Revísalos.":"Ningún dorsal coincide con tu plantilla");})();break;
+    case"ofiult":if(m){var ku2=aplicarUltimo(m);save();toast(ku2?"Último "+F(m).u+" rellenado":"Sin cambios");}break;
     case"askofidel":ui.confirm="ofidel";break;
     case"ofidel":if(m){delete m.ofi;save();toast("Estadísticas borradas");}break;
     case"lmode":ui.lemail=($("le")||{}).value||ui.lemail||"";ui.lmode=v;ui.loginErr="";ui.loginInfo="";render();return;
@@ -1099,6 +1129,7 @@ document.addEventListener("input",function(e){
 document.addEventListener("change",function(e){
   var t=e.target;
   if(t.dataset.k==="rival"||t.dataset.k==="fecha"||t.dataset.k==="hora"||t.dataset.k==="jornada"){var a=document.activeElement;if(!a||a===document.body||a===t)rerenderHeader();}
+  if(t.dataset&&t.dataset.ofi&&/\|min$/.test(t.dataset.ofi)){rerenderKeepScroll();}
   if(t.id==="ocrimg"&&t.files&&t.files.length){var mo=match();var fl=Array.prototype.slice.call(t.files);t.value="";if(mo)leerCapturas(fl,mo);return;}
   if((t.id==="ocm"||t.id==="ocp"||t.id==="ocf")&&ui.ocr&&ui.ocr.res){ui.ocr.res.map[{ocm:"min",ocp:"pts",ocf:"fal"}[t.id]]=+t.value;rerenderKeepScroll();return;}
   if(t.id==="impm"&&t.files&&t.files[0]){
