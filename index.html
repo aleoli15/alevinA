@@ -679,6 +679,8 @@ function vLectura(m){
   var opts=function(sel){var o='<option value="-1"'+(sel<0?" selected":"")+'>No usar</option>';for(var i=0;i<nc;i++)o+='<option value="'+i+'"'+(sel===i?" selected":"")+'>Columna '+(i+1)+'</option>';return o;};
   h+='<div class="card"><h2>Lectura de la captura</h2>';
   if(!R.rows.length)return h+'<p class="sub" style="margin:0">No he encontrado filas con dorsal. Prueba con una captura más nítida de la tabla de jugadores, o escribe los datos a mano.</p><details class="raw"><summary>Ver texto leído</summary><pre>'+esc(R.text)+'</pre></details></div>';
+  if(R.map.pts>=0){var sp=0;R.rows.forEach(function(r){var n=parseInt(r.nums[R.map.pts],10);if(!isNaN(n))sp+=n;});
+    h+='<div class="estado '+(R.tot===null?'warn':sp===R.tot?'ok':'bad')+'" style="margin-bottom:10px">'+R.rows.length+(R.rows.length===1?' jugador leído':' jugadores leídos')+' · suma de puntos '+sp+(R.tot===null?'':sp===R.tot?' = total de la captura ✓':' · el total de la captura es '+R.tot+': revisa alguna fila')+'</div>';}
   h+='<div class="grid"><label class="f">Minutos<select id="ocm">'+opts(R.map.min)+'</select></label><label class="f">Puntos<select id="ocp">'+opts(R.map.pts)+'</select></label><label class="f">Faltas<select id="ocf">'+opts(R.map.fal)+'</select></label></div>';
   h+='<div class="tw"><table class="tp lect"><thead><tr><th>Dorsal</th><th>Jugador</th>';for(var i=0;i<nc;i++)h+='<th>C'+(i+1)+'</th>';h+='</tr></thead><tbody>';
   R.rows.forEach(function(r){var p=S.roster.filter(function(x){return x.num===r.num;})[0];
@@ -691,13 +693,14 @@ function vLectura(m){
 }
 /* Interpreta el texto: cada fila que empieza por un dorsal (0-99), seguido del nombre y de números. */
 function parseOCR(text){
-  var rows=[],seen={};
+  var rows=[],seen={},tot=null;
   String(text||"").split(/\n+/).forEach(function(line){
+    var tq=/(\d{2,3}):\d{2}\s+(\d{1,3})\b/.exec(line);if(tq&&+tq[1]>48)tot=+tq[2];
     var l=line.replace(/[|_—–]/g," ").replace(/(\d)[Oo]|[Oo](\d)/g,function(z,x,y){return x?x+"0":"0"+y;}).replace(/\s+/g," ").trim();
-    var q=/^#?\s*(\d{1,2})\s+(.*)$/.exec(l);if(!q)return;
+    var q=/^[*#+x×·.,'"`]?\s*(\d{1,2})\s+(.*)$/.exec(l);if(!q)return;
     var num=+q[1],rest=q[2],toks=rest.split(" "),name=[],nums=[];
     toks.forEach(function(t){
-      if(/^\d{1,2}[:'.]\d{2}$/.test(t))nums.push(t.replace(/[.']/,":"));
+      if(/^\d{1,2}[:'.]\d{2}$/.test(t)&&parseInt(t,10)<=48)nums.push(t.replace(/[.']/,":"));
       else if(/^-?\d{1,3}$/.test(t))nums.push(t);
       else if(/^[Oo]$/.test(t)&&nums.length)nums.push("0");
       else if(/^\d{1,3}\/\d{1,3}$/.test(t))nums.push(t);
@@ -712,7 +715,7 @@ function parseOCR(text){
   var mi=-1,pi=-1;
   for(var c=0;c<nc&&mi<0;c++)if(rows.some(function(r){return/:/.test(r.nums[c]||"");}))mi=c;
   for(c=(mi<0?0:mi+1);c<nc&&pi<0;c++)if(rows.every(function(r){return r.nums[c]==null||/^\d{1,3}$/.test(r.nums[c]);}))pi=c;
-  return{rows:rows,map:{min:mi,pts:pi,fal:-1}};
+  return{rows:rows,map:{min:mi,pts:pi,fal:-1},tot:tot};
 }
 /* Prepara la imagen (escala, gris, contraste; invierte si es modo oscuro) y la lee con Tesseract en el dispositivo. */
 var ocrWorker=null;
@@ -985,7 +988,7 @@ function vSettings(){
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.12<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.13<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
