@@ -70,6 +70,13 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid v
 .btn.danger{background:#fff;color:var(--bad);border:1px solid var(--bad)}
 .btn.block{display:block;width:100%}
 .btn.sm{padding:8px 12px;font-size:13px}
+.oin{width:56px;border:1px solid var(--line);border-radius:8px;padding:7px 6px;font-size:16px;text-align:center;background:#fff}
+table.ofi td{vertical-align:middle}
+.tw{overflow-x:auto}
+table.lect td,table.lect th{text-align:center;white-space:nowrap}table.lect td:nth-child(2){text-align:left}
+table.lect tr.no td{opacity:.5}
+table.lect td.cm{background:#e6f0ff}table.lect td.cp{background:#e7f6ec;font-weight:800}table.lect td.cf{background:#fff3d6}
+details.raw{margin-top:10px;font-size:12px}details.raw pre{white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--paper);padding:8px;border-radius:8px}
 .eqr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
 .eqr.on{border-color:var(--red);box-shadow:inset 3px 0 0 var(--red)}
 .eqh{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -368,8 +375,8 @@ function minutosDe(m){
 function stats(grupo,excluir){
   var ms=S.matches.filter(function(m){return m!==excluir&&jugado(m)&&(!grupo||F(m).grupo===grupo);});
   ms.sort(function(a,b){return(a.fecha+(a.hora||"")).localeCompare(b.fecha+(b.hora||""));});
-  var out={n:ms.length,g:0,p:0,pl:{}};
-  S.roster.forEach(function(p){out.pl[p.id]={conv:0,desc:0,racha:0,min:0,per:0,ini:0,ult:0,porPer:[0,0,0,0,0,0],fal:0,elim:0,hist:[]};});
+  var out={n:ms.length,g:0,p:0,pl:{},nOf:ms.filter(tieneOfi).length};
+  S.roster.forEach(function(p){out.pl[p.id]={conv:0,desc:0,racha:0,min:0,per:0,ini:0,ult:0,porPer:[0,0,0,0,0,0],fal:0,elim:0,hist:[],pts:0,nPts:0,minOf:0,nMinOf:0};});
   ms.forEach(function(m){
     var t=total(m);if(t[0]+t[1]>0){if(t[0]>t[1])out.g++;else if(t[0]<t[1])out.p++;}
     var mins=minutosDe(m),X=F(m),U=ultimos(m);
@@ -381,7 +388,8 @@ function stats(grupo,excluir){
         if(U[p.id]){np++;o.porPer[X.reg]++;o.ult++;}
         if(a[0])o.ini++;
         o.conv++;o.racha=0;o.per+=np;o.min+=mins[p.id];o.fal+=f;if(f>=X.R.faltas)o.elim++;
-        o.hist.push({m:m,conv:true,per:np,min:mins[p.id],fal:f});
+        var of=(m.ofi||{})[p.id]||{},opt=ofNum(of.pts),omn=ofMin(of.min);if(opt!==null){o.pts+=opt;o.nPts++;}if(omn!==null){o.minOf+=omn;o.nMinOf++;}
+        o.hist.push({m:m,conv:true,per:np,min:mins[p.id],fal:f,pts:opt,minOf:omn});
       }else{o.desc++;o.racha++;o.hist.push({m:m,conv:false});}
     });
   });
@@ -644,14 +652,102 @@ function vList(){
   });
   return h;
 }
+
+/* ---- Estadísticas oficiales (FAB Afición) ---- */
+function ofMin(v){v=String(v==null?"":v).trim();if(!v)return null;var q=/^(\d{1,2})[:'](\d{1,2})$/.exec(v);if(q)return(+q[1])+(+q[2])/60;var n=parseFloat(v.replace(",","."));return isNaN(n)?null:n;}
+function ofNum(v){var n=parseInt(String(v==null?"":v).trim(),10);return isNaN(n)?null:n;}
+function tieneOfi(m){var o=m.ofi||{};return Object.keys(o).some(function(k){var x=o[k];return x&&(ofMin(x.min)!==null||ofNum(x.pts)!==null);});}
+function vOficial(m){
+  var C=convocados(m),L=C.length?C:sortedRoster(),o=m.ofi||{},h='';
+  h+='<div class="card"><h2>Estadísticas oficiales</h2><p class="sub" style="margin:0 0 10px">Los datos de FAB Afición: haz una captura de la tabla de jugadores del partido y léela aquí. Revisa los números antes de guardar; también puedes escribirlos a mano.</p>';
+  h+='<label class="btn dark block" style="text-align:center'+(ui.ocr&&ui.ocr.busy?';opacity:.6;pointer-events:none':'')+'">'+(ui.ocr&&ui.ocr.busy?esc(ui.ocr.msg||"Leyendo…"):"Leer captura de FAB Afición")+'<input type="file" id="ocrimg" accept="image/*" multiple hidden></label>';
+  if(ui.ocr&&ui.ocr.err)h+='<div class="estado bad" style="margin:10px 0 0">'+esc(ui.ocr.err)+'</div>';
+  h+='</div>';
+  if(ui.ocr&&ui.ocr.res&&ui.ocr.mid===m.id)h+=vLectura(m);
+  h+='<div class="card"><h2>Jugadores</h2><table class="tp ofi"><thead><tr><th>Jugador</th><th>Min.</th><th>Pts</th><th>Faltas</th></tr></thead><tbody>';
+  L.forEach(function(p){var x=o[p.id]||{};
+    h+='<tr><td><span class="nm"><b>'+p.num+'</b>'+esc(p.name)+'</span></td>'+["min","pts","fal"].map(function(k){return'<td><input class="oin" inputmode="'+(k==="min"?"decimal":"numeric")+'" data-ofi="'+p.id+'|'+k+'" value="'+esc(x[k]==null?"":x[k])+'" placeholder="–" aria-label="'+{min:"Minutos",pts:"Puntos",fal:"Faltas"}[k]+' de '+esc(p.name)+'"></td>';}).join("")+'</tr>';});
+  var tp=0;L.forEach(function(p){var n=ofNum((o[p.id]||{}).pts);if(n)tp+=n;});
+  h+='</tbody></table><p class="hint">Total de puntos: <b>'+tp+'</b>'+(m.score&&total(m)[0]?' · marcador de la app: '+total(m)[0]:'')+'. Minutos como 24 o 24:30.</p>';
+  if(tieneOfi(m))h+=(ui.confirm==="ofidel"?'<button class="btn danger block" data-a="ofidel">¿Seguro? Borrar estas estadísticas</button>':'<button class="btn ghost block" data-a="askofidel">Borrar estadísticas oficiales</button>');
+  return h+'</div>';
+}
+/* Resultado de la lectura: filas por dorsal con los números encontrados; el usuario elige qué columna es cada dato. */
+function vLectura(m){
+  var R=ui.ocr.res,nc=0,h='';
+  R.rows.forEach(function(r){if(r.nums.length>nc)nc=r.nums.length;});
+  var opts=function(sel){var o='<option value="-1"'+(sel<0?" selected":"")+'>No usar</option>';for(var i=0;i<nc;i++)o+='<option value="'+i+'"'+(sel===i?" selected":"")+'>Columna '+(i+1)+'</option>';return o;};
+  h+='<div class="card"><h2>Lectura de la captura</h2>';
+  if(!R.rows.length)return h+'<p class="sub" style="margin:0">No he encontrado filas con dorsal. Prueba con una captura más nítida de la tabla de jugadores, o escribe los datos a mano.</p><details class="raw"><summary>Ver texto leído</summary><pre>'+esc(R.text)+'</pre></details></div>';
+  h+='<div class="grid"><label class="f">Minutos<select id="ocm">'+opts(R.map.min)+'</select></label><label class="f">Puntos<select id="ocp">'+opts(R.map.pts)+'</select></label><label class="f">Faltas<select id="ocf">'+opts(R.map.fal)+'</select></label></div>';
+  h+='<div class="tw"><table class="tp lect"><thead><tr><th>Dorsal</th><th>Jugador</th>';for(var i=0;i<nc;i++)h+='<th>C'+(i+1)+'</th>';h+='</tr></thead><tbody>';
+  R.rows.forEach(function(r){var p=S.roster.filter(function(x){return x.num===r.num;})[0];
+    h+='<tr class="'+(p?"":"no")+'"><td><b>'+r.num+'</b></td><td>'+(p?esc(p.name):'<span class="sub">'+esc(r.name||"¿?")+' · no está en tu plantilla</span>')+'</td>';
+    for(var i=0;i<nc;i++){var v=r.nums[i];h+='<td class="'+(i===R.map.min?"cm":i===R.map.pts?"cp":i===R.map.fal?"cf":"")+'">'+(v==null?"":esc(v))+'</td>';}
+    h+='</tr>';});
+  h+='</tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" data-a="ocrok" style="flex:1">Pasar a la tabla</button><button class="btn ghost" data-a="ocrno">Descartar</button></div>';
+  h+='<details class="raw"><summary>Ver texto leído</summary><pre>'+esc(R.text)+'</pre></details>';
+  return h+'<p class="hint">Elige qué columna es cada dato: las columnas marcadas se ven en color. Solo se pasan los dorsales que están en tu plantilla.</p></div>';
+}
+/* Interpreta el texto: cada fila que empieza por un dorsal (0-99), seguido del nombre y de números. */
+function parseOCR(text){
+  var rows=[],seen={};
+  String(text||"").split(/\n+/).forEach(function(line){
+    var l=line.replace(/[|_—–]/g," ").replace(/(\d)[Oo]|[Oo](\d)/g,function(z,x,y){return x?x+"0":"0"+y;}).replace(/\s+/g," ").trim();
+    var q=/^#?\s*(\d{1,2})\s+(.*)$/.exec(l);if(!q)return;
+    var num=+q[1],rest=q[2],toks=rest.split(" "),name=[],nums=[];
+    toks.forEach(function(t){
+      if(/^\d{1,2}[:'.]\d{2}$/.test(t))nums.push(t.replace(/[.']/,":"));
+      else if(/^-?\d{1,3}$/.test(t))nums.push(t);
+      else if(/^[Oo]$/.test(t)&&nums.length)nums.push("0");
+      else if(/^\d{1,3}\/\d{1,3}$/.test(t))nums.push(t);
+      else if(/^\d{1,3}(,\d+)?%$/.test(t))nums.push(t);
+      else if(!nums.length)name.push(t);
+    });
+    if(!nums.length||seen[num])return;
+    seen[num]=1;rows.push({num:num,name:name.join(" "),nums:nums});
+  });
+  // Columnas probables: minutos = primera con formato mm:ss (o la primera); puntos = la siguiente; faltas = no se adivina.
+  var nc=0;rows.forEach(function(r){if(r.nums.length>nc)nc=r.nums.length;});
+  var mi=-1,pi=-1;
+  for(var c=0;c<nc&&mi<0;c++)if(rows.some(function(r){return/:/.test(r.nums[c]||"");}))mi=c;
+  for(c=(mi<0?0:mi+1);c<nc&&pi<0;c++)if(rows.every(function(r){return r.nums[c]==null||/^\d{1,3}$/.test(r.nums[c]);}))pi=c;
+  return{rows:rows,map:{min:mi,pts:pi,fal:-1}};
+}
+/* Prepara la imagen (escala, gris, contraste; invierte si es modo oscuro) y la lee con Tesseract en el dispositivo. */
+var ocrWorker=null;
+function cargarScript(src){return new Promise(function(ok,ko){if(window.Tesseract)return ok();var s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s);});}
+function prepImg(file){return new Promise(function(ok,ko){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){
+  var k=Math.min(3,Math.max(1,2000/Math.max(im.width,1))),w=Math.round(im.width*k),hh=Math.round(im.height*k),c=document.createElement("canvas");c.width=w;c.height=hh;
+  var x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(im,0,0,w,hh);var d=x.getImageData(0,0,w,hh),a=d.data,sum=0,i;
+  for(i=0;i<a.length;i+=4){var g=0.299*a[i]+0.587*a[i+1]+0.114*a[i+2];a[i]=g;sum+=g;}
+  var inv=sum/(a.length/4)<128;
+  for(i=0;i<a.length;i+=4){var v=a[i];if(inv)v=255-v;v=(v-128)*1.4+128;v=v<0?0:v>255?255:v;a[i]=a[i+1]=a[i+2]=v;}
+  x.putImageData(d,0,0);URL.revokeObjectURL(u);ok(c);};im.onerror=function(){ko(new Error("img"));};im.src=u;});}
+function leerCapturas(files,m){
+  ui.ocr={busy:true,msg:"Preparando el lector…",mid:m.id};rerenderKeepScroll();
+  var texto=[];
+  cargarScript("ocr/tesseract.min.js").then(function(){
+    if(ocrWorker)return ocrWorker;
+    return Tesseract.createWorker("spa",1,{workerPath:"ocr/worker.min.js",corePath:"ocr/core",langPath:"ocr/lang",gzip:true,
+      logger:function(l){if(l.status==="recognizing text"){var b=document.querySelector('label.btn');if(b&&b.firstChild)b.firstChild.nodeValue="Leyendo… "+Math.round(l.progress*100)+" %";}}}).then(function(w){ocrWorker=w;return w.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"}).then(function(){return w;});});
+  }).then(function(w){
+    var p=Promise.resolve();
+    files.forEach(function(f,i){p=p.then(function(){ui.ocr.msg="Leyendo captura "+(i+1)+(files.length>1?" de "+files.length:"")+"…";var b=document.querySelector('label.btn');if(b&&b.firstChild)b.firstChild.nodeValue=ui.ocr.msg;return prepImg(f);}).then(function(c){return w.recognize(c);}).then(function(r){texto.push(r.data.text);});});
+    return p;
+  }).then(function(){
+    var t=texto.join("\n");ui.ocr={busy:false,mid:m.id,res:Object.assign(parseOCR(t),{text:t})};rerenderKeepScroll();
+  }).catch(function(e){ui.ocr={busy:false,mid:m.id,err:navigator.onLine===false&&!ocrWorker?"La primera lectura necesita internet para descargar el lector (unos 6 MB). Después funciona sin conexión.":"No se ha podido leer la captura. Prueba otra vez o escribe los datos a mano."};rerenderKeepScroll();});
+}
 function vMatch(m){
-  var secs=[["datos","Datos"],["conv","Convocatoria"],["sextos",F(m).n===4?"Periodos":"Sextos"],["directo","Directo"],["obj","Objetivos"],["notas","Notas"]];
+  var secs=[["datos","Datos"],["conv","Convocatoria"],["sextos",F(m).n===4?"Periodos":"Sextos"],["directo","Directo"],["obj","Objetivos"],["ofi","FAB"],["notas","Notas"]];
   var h='<div class="seg">'+secs.map(function(s){return'<button data-a="sec" data-v="'+s[0]+'" class="'+(ui.sec===s[0]?"on":"")+'">'+s[1]+'</button>';}).join("")+'</div>';
   if(ui.sec==="datos")h+=vDatos(m);
   else if(ui.sec==="conv")h+=vConv(m);
   else if(ui.sec==="sextos")h+='<div id="sx">'+vSextos(m)+'</div>';
   else if(ui.sec==="directo")h+=vDirecto(m);
   else if(ui.sec==="obj")h+=vObj(m);
+  else if(ui.sec==="ofi")h+=vOficial(m);
   else h+=vNotas(m);
   return h;
 }
@@ -757,15 +853,17 @@ function vTemporada(){
   var mx=0,sum=0,cnt=0;R.forEach(function(p){var o=st.pl[p.id];if(o.min>mx)mx=o.min;if(o.conv){sum+=o.min;cnt++;}});
   var media=cnt?sum/cnt:0;
   if(ord==="min")R.sort(function(a,b){return st.pl[b.id].min-st.pl[a.id].min;});
+  else if(ord==="pts")R.sort(function(a,b){return st.pl[b.id].pts-st.pl[a.id].pts;});
   else if(ord==="desc")R.sort(function(a,b){return(st.pl[b.id].desc-st.pl[a.id].desc)||(st.pl[b.id].racha-st.pl[a.id].racha);});
   h+='<div class="card"><div class="h2r"><h2>Reparto por jugador</h2></div>';
-  h+='<div class="lv" style="margin:0 0 10px">'+[["num","DORSAL"],["min","MINUTOS"],["desc","DESCANSOS"]].map(function(x){return'<button data-a="ts" data-v="'+x[0]+'" class="'+(ord===x[0]?"on":"")+'">'+x[1]+'</button>';}).join("")+'</div>';
-  h+='<table class="tp"><thead><tr><th>Jugador</th><th>Conv.</th><th>Desc.</th><th>Min.</th><th>Media</th></tr></thead><tbody>';
+  h+='<div class="lv" style="margin:0 0 10px">'+[["num","DORSAL"],["min","MINUTOS"],["desc","DESCANSOS"]].concat(st.nOf?[["pts","PUNTOS"]]:[]).map(function(x){return'<button data-a="ts" data-v="'+x[0]+'" class="'+(ord===x[0]?"on":"")+'">'+x[1]+'</button>';}).join("")+'</div>';
+  h+='<table class="tp"><thead><tr><th>Jugador</th><th>Conv.</th><th>Desc.</th><th>Min.</th><th>Media</th>'+(st.nOf?'<th>Pts</th>':'')+'</tr></thead><tbody>';
   R.forEach(function(p){
     var o=st.pl[p.id],cl=o.conv&&media?(o.min>media*1.25?"up":o.min<media*0.75?"lo":""):"";
-    h+='<tr class="pr" data-a="ficha" data-v="'+p.id+'"><td><span class="nm"><b>'+p.num+'</b>'+esc(p.name)+'</span><span class="bar"><i style="width:'+(mx?Math.round(o.min/mx*100):0)+'%"></i></span></td><td>'+o.conv+'</td><td>'+o.desc+(o.racha>=2?'<small>'+o.racha+' seguidos</small>':'')+'</td><td class="'+cl+'">'+fmin(o.min)+'</td><td>'+(o.conv?fmin(o.min/o.conv):"–")+'</td></tr>';
+    h+='<tr class="pr" data-a="ficha" data-v="'+p.id+'"><td><span class="nm"><b>'+p.num+'</b>'+esc(p.name)+'</span><span class="bar"><i style="width:'+(mx?Math.round(o.min/mx*100):0)+'%"></i></span></td><td>'+o.conv+'</td><td>'+o.desc+(o.racha>=2?'<small>'+o.racha+' seguidos</small>':'')+'</td><td class="'+cl+'">'+fmin(o.min)+'</td><td>'+(o.conv?fmin(o.min/o.conv):"–")+'</td>'+(st.nOf?'<td>'+(o.nPts?o.pts+'<small>'+(o.pts/o.nPts).toFixed(1).replace(".",",")+' / partido</small>':'–')+'</td>':'')+'</tr>';
   });
   h+='</tbody></table><p class="hint">Toca un jugador para ver su ficha. Media de minutos del equipo: '+fmin(media)+'. En verde, quien supera la media en más de un 25 %; en ámbar, quien queda más de un 25 % por debajo. «Seguidos» son partidos consecutivos sin convocar hasta hoy.</p>';
+  if(st.nOf)h+='<p class="hint">Puntos: de las estadísticas oficiales de FAB Afición ('+st.nOf+(st.nOf===1?' partido':' partidos')+' con datos).</p>';
   h+='<p class="hint">Minutos: 8 por sexto y 10 por periodo de infantil. En el último periodo, con cambios libres, es una estimación: se reparte a partes iguales entre quienes participan. Solo cuentan los partidos con fecha de hoy o anterior y convocatoria marcada.</p></div>';
   return h;
 }
@@ -777,6 +875,7 @@ function vFicha(pid){
   h+='<div class="card"><h2>'+p.num+' · '+esc(p.name)+'</h2><p class="sub" style="margin:0">'+(tf==="mini"?"Liga Alevín":tf==="inf"?"Liga Infantil":"Todas las competiciones")+' · '+st.n+(st.n===1?' partido jugado':' partidos jugados')+'</p></div>';
   h+='<div class="kp"><div><b>'+fmin(o.min)+'</b><span>Minutos</span></div><div><b>'+(o.conv?fmin(o.min/o.conv):"–")+'</b><span>Media por partido</span></div><div><b>'+o.per+'</b><span>Periodos</span></div></div>';
   h+='<div class="kp"><div><b>'+o.conv+'</b><span>Convocado</span></div><div><b>'+o.desc+'</b><span>Sin convocar</span></div><div><b>'+o.racha+'</b><span>Seguidos fuera</span></div></div>';
+  if(o.nPts||o.nMinOf)h+='<div class="kp"><div><b>'+o.pts+'</b><span>Puntos (FAB)</span></div><div><b>'+(o.nPts?(o.pts/o.nPts).toFixed(1).replace(".",","):"–")+'</b><span>Puntos por partido</span></div><div><b>'+(o.nMinOf?fmin(o.minOf/o.nMinOf):"–")+'</b><span>Min. reales / partido</span></div></div>';
   h+='<div class="kp"><div><b>'+o.ini+'</b><span>Sale de inicio</span></div><div><b>'+o.ult+'</b><span>Último periodo</span></div><div><b>'+o.fal+'</b><span>Faltas'+(o.elim?' · '+o.elim+' elim.':'')+'</span></div></div>';
   if(tf&&o.conv){
     var n=tf==="inf"?4:6,mxp=0,i;for(i=0;i<n;i++)if(o.porPer[i]>mxp)mxp=o.porPer[i];
@@ -791,7 +890,7 @@ function vFicha(pid){
   o.hist.slice().reverse().forEach(function(x){
     var m=x.m,ind=(m.ind||{})[p.id],ev=ind&&ind.ev?{s:"conseguido",p:"parcial",n:"no conseguido"}[ind.ev]:"";
     h+='<div class="hm '+(x.conv?"":"no")+'"><div class="t"><b>'+esc(m.rival||"Rival")+'</b><span>'+esc(fcorta(m))+(m.comp?" · "+esc(m.comp):"")+'</span></div>';
-    if(x.conv)h+='<div class="d">'+x.per+' '+(x.per===1?"periodo":"periodos")+' · '+fmin(x.min)+' min · '+x.fal+' '+(x.fal===1?"falta":"faltas")+'</div>'+(ind&&ind.t?'<div class="d sub">Objetivo: '+esc(ind.t)+(ev?" ("+ev+")":"")+'</div>':'');
+    if(x.conv)h+='<div class="d">'+x.per+' '+(x.per===1?"periodo":"periodos")+' · '+fmin(x.min)+' min · '+x.fal+' '+(x.fal===1?"falta":"faltas")+(x.pts!==null&&x.pts!==undefined?' · <b>'+x.pts+' pts</b>':'')+(x.minOf!==null&&x.minOf!==undefined?' · '+fmin(x.minOf)+' min reales':'')+'</div>'+(ind&&ind.t?'<div class="d sub">Objetivo: '+esc(ind.t)+(ev?" ("+ev+")":"")+'</div>':'');
     else h+='<div class="d">No convocado'+((m.motivos||{})[p.id]?" · "+esc(m.motivos[p.id]):"")+'</div>';
     h+='</div>';
   });
@@ -886,7 +985,7 @@ function vSettings(){
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.11<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.12<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
@@ -957,6 +1056,13 @@ document.addEventListener("click",function(e){
     case"exportar":exportar();return;
     case"asksalir":ui.confirm="out";rerenderKeepScroll();return;
     case"salir":if(A.logout)A.logout();return;
+    case"ocrno":ui.ocr=null;break;
+    case"ocrok":(function(){if(!m||!ui.ocr||!ui.ocr.res)return;var R=ui.ocr.res,M=R.map,n=0;m.ofi=m.ofi||{};
+      R.rows.forEach(function(r){var p=S.roster.filter(function(x){return x.num===r.num;})[0];if(!p)return;var o=m.ofi[p.id]=m.ofi[p.id]||{};
+        if(M.min>=0&&r.nums[M.min]!=null)o.min=r.nums[M.min];if(M.pts>=0&&r.nums[M.pts]!=null)o.pts=r.nums[M.pts];if(M.fal>=0&&r.nums[M.fal]!=null)o.fal=r.nums[M.fal];n++;});
+      ui.ocr=null;save();toast(n?"Datos pasados de "+n+(n===1?" jugador":" jugadores")+". Revísalos.":"Ningún dorsal coincide con tu plantilla");})();break;
+    case"askofidel":ui.confirm="ofidel";break;
+    case"ofidel":if(m){delete m.ofi;save();toast("Estadísticas borradas");}break;
     case"lmode":ui.lemail=($("le")||{}).value||ui.lemail||"";ui.lmode=v;ui.loginErr="";ui.loginInfo="";render();return;
     case"eqload":ui.eqErr="";cargarEquipos();break;
     case"eqopen":if(A.cambiarEquipo){ui.mid=null;A.cambiarEquipo(v);toast("Equipo cambiado");}return;
@@ -982,6 +1088,7 @@ document.addEventListener("input",function(e){
     if(d.k==="hora"&&!m.llegadaManual){m.llegada=menos45(t.value);var l=document.querySelector('[data-k="llegada"]');if(l)l.value=m.llegada;}
   }else if(d.mot)m.motivos[d.mot]=t.value;
   else if(d.obj)m.obj[d.obj].t=t.value;
+  else if(d.ofi){var sp=d.ofi.split("|");m.ofi=m.ofi||{};m.ofi[sp[0]]=m.ofi[sp[0]]||{};m.ofi[sp[0]][sp[1]]=t.value.trim();}
   else if(d.ind){if(!m.ind[d.ind])m.ind[d.ind]={t:"",ev:""};m.ind[d.ind].t=t.value;}
   else return;
   save();
@@ -989,6 +1096,8 @@ document.addEventListener("input",function(e){
 document.addEventListener("change",function(e){
   var t=e.target;
   if(t.dataset.k==="rival"||t.dataset.k==="fecha"||t.dataset.k==="hora"||t.dataset.k==="jornada"){var a=document.activeElement;if(!a||a===document.body||a===t)rerenderHeader();}
+  if(t.id==="ocrimg"&&t.files&&t.files.length){var mo=match();var fl=Array.prototype.slice.call(t.files);t.value="";if(mo)leerCapturas(fl,mo);return;}
+  if((t.id==="ocm"||t.id==="ocp"||t.id==="ocf")&&ui.ocr&&ui.ocr.res){ui.ocr.res.map[{ocm:"min",ocp:"pts",ocf:"fal"}[t.id]]=+t.value;rerenderKeepScroll();return;}
   if(t.id==="impm"&&t.files&&t.files[0]){
     var rm=new FileReader();
     rm.onload=function(){
