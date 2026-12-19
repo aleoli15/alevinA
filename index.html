@@ -348,6 +348,13 @@ function pts(m,s){var x=(m.score||{})["s"+s];return x?[x.n||0,x.r||0]:[0,0];}
 function total(m){var a=0,b=0;for(var s=0;s<6;s++){var x=pts(m,s);a+=x[0];b+=x[1];}if(a+b===0&&m.res&&(m.res.n||m.res.r))return[+m.res.n||0,+m.res.r||0];return[a,b];}
 function sinParciales(m){for(var s=0;s<6;s++){var x=pts(m,s);if(x[0]||x[1])return false;}return true;}
 function soloFab(m){return!!m.soloFab&&sinSextos(m);}
+/* Partido que no llegó a completarse: los minutos oficiales del equipo no llegan al tiempo de 5 en pista en los periodos reglados. */
+function minPer(m){return F(m).n===4?10:8;}
+function minsOficiales(m){var t=0,k=0;convocados(m).forEach(function(p){var v=ofMin(((m.ofi||{})[p.id]||{}).min);if(v!==null){t+=v;k++;}});return k>=5?t:null;}
+function incompleto(m){var X=F(m),t=minsOficiales(m);if(t===null)return false;return t<5*minPer(m)*X.n-2;}
+/* En partidos solo con FAB o incompletos, los periodos de cada jugador se estiman por sus minutos reales. */
+function porMinutos(m){return soloFab(m)||incompleto(m);}
+function perEstimados(m,pid){var v=ofMin(((m.ofi||{})[pid]||{}).min);if(v===null)return 0;return Math.min(F(m).n,Math.floor((v+minPer(m)*0.5)/minPer(m)));}
 function sinSextos(m){return!convocados(m).some(function(p){return sxOf(m,p.id).some(function(v){return v;});});}
 function jugado(m){return!!m.fecha&&m.fecha<=hoy()&&convocados(m).length>0;}
 /* Acumulado de la temporada: convocatorias, desconvocatorias y sextos por jugador (partidos ya jugados). */
@@ -359,7 +366,7 @@ function acumulado(excluir,grupo){
     out.n++;var t=total(m);if(t[0]+t[1]>0){if(t[0]>t[1])out.g++;else if(t[0]<t[1])out.p++;}
     S.roster.forEach(function(p){
       var o=out.pl[p.id];
-      if(m.conv[p.id]){o.conv++;if(soloFab(m)){var om=ofMin(((m.ofi||{})[p.id]||{}).min);if(om!==null)o.sx+=Math.min(F(m).reg,Math.floor((om+0.5)/(F(m).n===4?10:8)));}else{var a=sxOf(m,p.id);for(var s=0;s<6;s++)if(a[s])o.sx++;}}else o.desc++;
+      if(m.conv[p.id]){o.conv++;if(porMinutos(m)){o.sx+=Math.min(F(m).reg,perEstimados(m,p.id));}else{var a=sxOf(m,p.id);for(var s=0;s<6;s++)if(a[s])o.sx++;}}else o.desc++;
     });
   });
   return out;
@@ -389,9 +396,10 @@ function stats(grupo,excluir){
       var o=out.pl[p.id];
       if(m.conv[p.id]){
         var a=sxOf(m,p.id),np=0,f=m.faltas[p.id]||0;
-        for(var s=0;s<X.reg;s++)if(a[s]){np++;o.porPer[s]++;}
+        if(porMinutos(m))np=perEstimados(m,p.id);
+        else{for(var s=0;s<X.reg;s++)if(a[s]){np++;o.porPer[s]++;}
         if(U[p.id]){np++;o.porPer[X.reg]++;o.ult++;}
-        if(a[0])o.ini++;
+        if(a[0])o.ini++;}
         o.conv++;o.racha=0;o.per+=np;o.min+=mins[p.id];o.fal+=f;if(f>=X.R.faltas)o.elim++;
         var of=(m.ofi||{})[p.id]||{},opt=ofNum(of.pts),omn=ofMin(of.min);if(opt!==null){o.pts+=opt;o.nPts++;}if(omn!==null){o.minOf+=omn;o.nMinOf++;}
         o.hist.push({m:m,conv:true,per:np,min:mins[p.id],fal:f,pts:opt,minOf:omn});
@@ -530,7 +538,7 @@ function check(m){
   var X=F(m),R=X.R,g=X.reg,C=convocados(m),n=C.length,maxJ=g-R.minDescanso,out={errs:[],avisos:[],sext:[],pl:{},n:n,nivel:"ok"},s;
   if(n===0){out.nivel="warn";out.avisos.push("Marca primero la convocatoria.");return out;}
   for(s=0;s<6;s++){var c=0;C.forEach(function(p){if(sxOf(m,p.id)[s])c++;});out.sext[s]=c;}
-  if(!X.check||soloFab(m)){
+  if(!X.check||porMinutos(m)){
     C.forEach(function(p){out.pl[p.id]={t:totalDe(m,p.id),st:"ok",out:(m.faltas[p.id]||0)>=R.faltas};});
     out.nivel="off";return out;
   }
@@ -702,6 +710,7 @@ function vOficial(m){
   if(ui.ocr&&ui.ocr.card&&!ui.ocr.res&&ui.ocr.mid===m.id)h+='<div class="row" style="margin:0 0 12px"><button class="btn" data-a="ocrok" style="flex:1">Pasar al partido</button><button class="btn ghost" data-a="ocrno">Descartar</button></div>';
   if(sinParciales(m))h+='<div class="card"><h2>Resultado final</h2><div class="grid"><label class="f">'+esc(equipo())+'<input class="inp" inputmode="numeric" data-res="n" value="'+esc((m.res||{}).n||"")+'"></label><label class="f">'+esc(m.rival||"Rival")+'<input class="inp" inputmode="numeric" data-res="r" value="'+esc((m.res||{}).r||"")+'"></label></div><p class="hint">Para partidos sin marcador por '+F(m).U+' en la app. Se rellena solo con la captura; compruébalo.</p></div>';
   if(soloFab(m))h+='<div class="card"><p class="sub" style="margin:0">Partido registrado solo con los datos de FAB: cuenta para la convocatoria, los minutos y los puntos de la temporada, sin '+F(m).U+'. Si marcas '+F(m).U+' en la app, pasa a ser un partido normal.</p></div>';
+  else if(incompleto(m)){var tm=minsOficiales(m),X3=F(m),full=5*minPer(m)*X3.n;h+='<div class="card"><h2>Partido incompleto</h2><p class="sub" style="margin:0">Según FAB se jugaron '+fmmss(tm/5)+' de '+(minPer(m)*X3.n)+' minutos ('+fmmss(tm)+' de '+full+' entre los cinco en pista). Para la temporada cuentan los minutos reales de cada jugador, y sus '+X3.U+' se estiman por esos minutos ('+minPer(m)+' min = 1 '+X3.u+'). No hace falta marcar ni completar los '+X3.U+' de este partido.</p></div>';}
   else h+=vUltimo(m);
   h+='<div class="card"><h2>Jugadores</h2><table class="tp ofi"><thead><tr><th>Jugador</th><th>Min.</th><th>Pts</th><th>Faltas</th></tr></thead><tbody>';
   L.forEach(function(p){var x=o[p.id]||{};
@@ -920,10 +929,11 @@ function infoConv(ST,p){
 }
 function vSextos(m){
   var X=F(m),R=X.R,g=X.reg,maxJ=g-R.minDescanso,c=check(m),C=convocados(m),P=pistas(m,c),h="",s;
-  var tit={ok:"Alineación válida",warn:"Alineación incompleta",bad:"Alineación no válida",off:"Normativa no aplicada"}[c.nivel];
+  var tit={ok:"Alineación válida",warn:"Alineación incompleta",bad:"Alineación no válida",off:porMinutos(m)?"Minutos de FAB":"Normativa no aplicada"}[c.nivel];
   h+='<div class="estado '+c.nivel+'" role="status"><b>'+tit+'</b>';
   var items=c.errs.concat(c.avisos);
-  if(c.nivel==="off")h+='En este partido no se comprueban los mínimos de juego y descanso. Se cambia en Datos.';
+  if(c.nivel==="off"&&porMinutos(m))h+=(soloFab(m)?'Partido registrado con los datos de FAB':'Partido incompleto según FAB')+': los minutos son los reales y los '+F(m).U+' de cada jugador se estiman por sus minutos.';
+  else if(c.nivel==="off")h+='En este partido no se comprueban los mínimos de juego y descanso. Se cambia en Datos.';
   else if(items.length)h+='<ul>'+items.map(function(x){return"<li>"+esc(x)+"</li>";}).join("")+'</ul>';
   else h+='Todos juegan al menos '+R.minJugar+' y descansan al menos '+R.minDescanso+' de los '+g+' primeros '+X.U+'.';
   h+='</div>';
@@ -1119,7 +1129,7 @@ function vSettings(){
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recalpas" style="margin-bottom:8px">Añadir también los partidos ya jugados</button><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.16<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.17<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
@@ -1201,7 +1211,7 @@ document.addEventListener("click",function(e){
         if(M.min>=0&&r.nums[M.min]!=null)o.min=r.nums[M.min];if(M.pts>=0&&r.nums[M.pts]!=null)o.pts=r.nums[M.pts];if(M.fal>=0&&r.nums[M.fal]!=null)o.fal=r.nums[M.fal];n++;});
       if(n&&ss){m.soloFab=true;}
       if(n&&sinParciales(m)&&!C&&R.tot!==null){m.res=m.res||{};if(!m.res.n)m.res.n=R.tot;if(!m.res.r&&R.rival!==null)m.res.r=R.rival;}
-      var ku=n&&!soloFab(m)?aplicarUltimo(m):0;ui.ocr=null;save();toast(n?"Datos pasados de "+n+(n===1?" jugador":" jugadores")+(ku?" · último "+F(m).u+" rellenado":"")+msgF+". Revísalos.":C?"Ficha pasada al partido"+msgF:"Ningún dorsal coincide con tu plantilla");})();break;
+      var ku=n&&!porMinutos(m)?aplicarUltimo(m):0;ui.ocr=null;save();toast(n?"Datos pasados de "+n+(n===1?" jugador":" jugadores")+(ku?" · último "+F(m).u+" rellenado":"")+msgF+". Revísalos.":C?"Ficha pasada al partido"+msgF:"Ningún dorsal coincide con tu plantilla");})();break;
     case"ofiult":if(m){var ku2=aplicarUltimo(m);save();toast(ku2?"Último "+F(m).u+" rellenado":"Sin cambios");}break;
     case"askofidel":ui.confirm="ofidel";break;
     case"ofidel":if(m){delete m.ofi;save();toast("Estadísticas borradas");}break;
