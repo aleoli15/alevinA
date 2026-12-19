@@ -839,24 +839,116 @@ function parseCard(L,H){
   out.filas=filas.map(gruposFila);
   return out;
 }
+/* Lectura estructurada de la tabla de estadísticas de FAB Afición: filas por el fondo alterno, celdas recortadas y leídas por separado. */
+function bandasTabla(img){
+  var W=img.width,H=img.height,c=document.createElement("canvas");c.width=W;c.height=H;
+  var x=c.getContext("2d");x.drawImage(img,0,0);
+  var d=x.getImageData(0,0,W,H).data;
+  // Columna de muestreo: varias x dentro de las celdas sin texto (justo a la derecha del separador vertical del nombre).
+  var xs=[0.452,0.462,0.472].map(function(f){return Math.round(W*f);});
+  function lum(y){var s=0;xs.forEach(function(xx){var i=(y*W+xx)*4;s+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];});return s/xs.length;}
+  var cls=[];for(var y=0;y<H;y++){var l=lum(y);cls.push(l<110?"D":l>250?"W":l>225?"G":"X");}
+  // Tramos de clase constante.
+  var runs=[],cur=cls[0],st=0;for(y=1;y<=H;y++){if(y===H||cls[y]!==cur){runs.push({c:cur,a:st,b:y});cur=cls[y];st=y;}}
+  var minH=H*0.025;
+  var big=runs.filter(function(r){return r.b-r.a>=minH;});
+  // Barra oscura de TOTALES: la última oscura grande con filas claras encima.
+  var tot=null;for(var i=big.length-1;i>=0;i--){if(big[i].c==="D"&&i>0&&(big[i-1].c==="W"||big[i-1].c==="G")){tot=big[i];break;}}
+  if(!tot)return null;
+  var rows=[];for(i=big.indexOf(tot)-1;i>=0;i--){var r=big[i];if(r.c==="W"||r.c==="G")rows.unshift(r);else break;}
+  if(rows.length<3)return null;
+  // Altura típica de fila: los tramos muy altos son dos filas del mismo color (no debería pasar) — se parten.
+  var hs=rows.map(function(r){return r.b-r.a;}).sort(function(a,b){return a-b;}),med=hs[Math.floor(hs.length/2)],out=[];
+  rows.forEach(function(r){var n=Math.max(1,Math.round((r.b-r.a)/med));for(var k=0;k<n;k++)out.push({a:r.a+Math.round(k*(r.b-r.a)/n),b:r.a+Math.round((k+1)*(r.b-r.a)/n)});});
+  return{img:c,rows:out,tot:{a:tot.a,b:tot.b},W:W,H:H};
+}
+function recorte(src,x0,y0,x1,y1,inv){
+  var k=Math.max(1,Math.min(3,90/(y1-y0))),w=Math.round((x1-x0)*k),h=Math.round((y1-y0)*k),c=document.createElement("canvas");c.width=w+40;c.height=h+40;
+  var x=c.getContext("2d");x.fillStyle=inv?"#000":"#fff";x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality="high";x.drawImage(src,x0,y0,x1-x0,y1-y0,20,20,w,h);
+  var D=x.getImageData(0,0,c.width,c.height),a=D.data;
+  for(var i=0;i<a.length;i+=4){var g=0.299*a[i]+0.587*a[i+1]+0.114*a[i+2];if(inv)g=255-g;g=g<150?0:255;a[i]=a[i+1]=a[i+2]=g;}
+  x.putImageData(D,0,0);
+  // Recorta a la tinta con un margen proporcional: Tesseract falla con una cifra sola rodeada de mucho blanco.
+  var x0b=1e9,y0b=1e9,x1b=-1,y1b=-1;for(var yy=0;yy<c.height;yy++)for(var xx=0;xx<c.width;xx++){if(a[(yy*c.width+xx)*4]===0){if(xx<x0b)x0b=xx;if(xx>x1b)x1b=xx;if(yy<y0b)y0b=yy;if(yy>y1b)y1b=yy;}}
+  if(x1b<0)return c;
+  var hh=y1b-y0b+1,pad=Math.round(hh*0.35),t=document.createElement("canvas");t.width=x1b-x0b+1+2*pad;t.height=hh+2*pad;
+  var tx=t.getContext("2d");tx.fillStyle="#fff";tx.fillRect(0,0,t.width,t.height);tx.drawImage(c,x0b,y0b,x1b-x0b+1,hh,pad,pad,x1b-x0b+1,hh);return t;
+}
+async function leerTabla(w,img){
+  var B=bandasTabla(img);if(!B)return null;
+  var W=B.W,C=[[0.0,0.443],[0.455,0.64],[0.64,0.80]],rows=[];
+  async function cel(y0,y1,col,wl,inv,psm){
+    await w.setParameters({tessedit_pageseg_mode:psm||"7",tessedit_char_whitelist:wl});
+    var r=await w.recognize(recorte(B.img,Math.round(W*C[col][0]),y0+2,Math.round(W*C[col][1]),y1-2,inv));
+    return r.data.text.trim();
+  }
+  for(var i=0;i<B.rows.length;i++){
+    var R=B.rows[i],nom=await cel(R.a,R.b,0,"",false),q=/^\W{0,2}\s*(\d{1,2})\s*(.*)$/.exec(nom.replace(/[|]/g,"").trim());
+    if(!q)continue;
+    var mn=await cel(R.a,R.b,1,"0123456789:",false),pt=await cel(R.a,R.b,2,"0123456789",false);
+    if(!/\d/.test(pt))pt=await cel(R.a,R.b,2,"0123456789",false,"10");
+    if(!/\d/.test(pt))pt=await cel(R.a,R.b,2,"0123456789",false,"8");
+    var mq=/(\d{1,2}):?(\d{2})/.exec(mn.replace(/\s/g,""));
+    rows.push({num:+q[1],name:q[2],nums:[mq?mq[1]+":"+mq[2]:"",pt.replace(/\D/g,"")]});
+  }
+  var tm=await cel(B.tot.a,B.tot.b,1,"0123456789:",true),tp=await cel(B.tot.a,B.tot.b,2,"0123456789",true);
+  await w.setParameters({tessedit_char_whitelist:""});
+  var tq=/(\d{2,3}):?(\d{2})/.exec(tm.replace(/\s/g,""));
+  return{rows:rows,tot:tp?+tp.replace(/\D/g,""):null,totMin:tq?+tq[1]+(+tq[2])/60:null,cab:B.rows[0].a,img:B.img};
+}
+
+/* Cabecera de la tabla: dos barras (equipo + caja de color con los puntos). Se leen por separado, con el texto blanco pasado a negro. */
+function recorteBlanco(src,x0,y0,x1,y1){
+  var k=Math.max(1,Math.min(3,90/(y1-y0))),w=Math.round((x1-x0)*k),h=Math.round((y1-y0)*k),c=document.createElement("canvas");c.width=w+40;c.height=h+40;
+  var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(src,x0,y0,x1-x0,y1-y0,20,20,w,h);
+  var D=x.getImageData(20,20,w,h),a=D.data;for(var i=0;i<a.length;i+=4){var mn=Math.min(a[i],a[i+1],a[i+2]);var g=mn>200?0:255;a[i]=a[i+1]=a[i+2]=g;}x.putImageData(D,20,20);return c;}
+async function leerCabecera(w,img,cab){
+  var W=img.width,c=document.createElement("canvas");c.width=W;c.height=cab;var x=c.getContext("2d");x.drawImage(img,0,0);var d=x.getImageData(0,0,W,cab).data,xs=Math.round(W*0.97),bars=[],on=false,st=0;
+  for(var y=0;y<cab;y++){var i=(y*W+xs)*4,mx=Math.max(d[i],d[i+1],d[i+2]),mn=Math.min(d[i],d[i+1],d[i+2]),col=mx-mn>60&&mx>90;if(col&&!on){on=true;st=y;}if((!col||y===cab-1)&&on){on=false;if(y-st>cab*0.04)bars.push([st,y]);}}
+  if(bars.length<2)return null;bars=bars.slice(-2);var out=[];
+  for(var b=0;b<2;b++){var y0=bars[b][0]+4,y1=bars[b][1]-4;
+    await w.setParameters({tessedit_pageseg_mode:"7",tessedit_char_whitelist:""});var nm=(await w.recognize(recorteBlanco(img,Math.round(W*0.17),y0,Math.round(W*0.83),y1))).data.text.trim();
+    await w.setParameters({tessedit_pageseg_mode:"7",tessedit_char_whitelist:"0123456789"});var pt=(await w.recognize(recorteBlanco(img,Math.round(W*0.835),y0,Math.round(W*0.995),y1))).data.text.replace(/\D/g,"");
+    out.push({nombre:nm,pts:pt===""?null:+pt});}
+  await w.setParameters({tessedit_char_whitelist:""});
+  return out;
+}
+function cargarImg(file){return new Promise(function(ok,ko){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){ok(im);setTimeout(function(){URL.revokeObjectURL(u);},1000);};im.onerror=function(){ko(new Error("img"));};im.src=u;});}
+/* Rival y marcador de la cabecera (encima de la tabla). */
+function rivalCabecera(text,tot){var cand=[];String(text||"").split(/\n+/).forEach(function(line){var q=/[A-Za-zÁÉÍÓÚÑáéíóúñ]{3,}.*?\s(\d{1,3})\s*$/.exec(line.trim());if(q)cand.push(+q[1]);});if(tot===null)return null;var o=cand.filter(function(v){return v!==tot;});return o.length===1?o[0]:null;}
 function leerCapturas(files,m){
   ui.ocr={busy:true,msg:"Preparando el lector…",mid:m?m.id:null};rerenderKeepScroll();
-  var texto=[],card=null,setMsg=function(t){ui.ocr.msg=t;var b=document.querySelector('label.btn input[type=file]');b=b&&b.parentNode;if(b&&b.firstChild)b.firstChild.nodeValue=t;};
+  var texto=[],card=null,tablas=[],cabeceras=[],setMsg=function(t){ui.ocr.msg=t;var b=document.querySelector('label.btn input[type=file]');b=b&&b.parentNode;if(b&&b.firstChild)b.firstChild.nodeValue=t;};
   cargarScript("ocr/tesseract.min.js").then(function(){
     if(ocrWorker)return ocrWorker;
     return Tesseract.createWorker("spa",1,{workerPath:"ocr/worker.min.js",corePath:"ocr/core",langPath:"ocr/lang",gzip:true,
       logger:function(l){if(l.status==="recognizing text")setMsg("Leyendo… "+Math.round(l.progress*100)+" %");}}).then(function(w){ocrWorker=w;return w;});
   }).then(function(w){
     var p=Promise.resolve();
-    files.forEach(function(f,i){p=p.then(function(){setMsg("Leyendo captura "+(i+1)+(files.length>1?" de "+files.length:"")+"…");return w.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"});}).then(function(){return prepImg(f);}).then(function(c){return w.recognize(c);}).then(function(r){
+    files.forEach(function(f,i){p=p.then(function(){setMsg("Leyendo captura "+(i+1)+(files.length>1?" de "+files.length:"")+"…");return cargarImg(f);}).then(function(img){return leerTabla(w,img).catch(function(){return null;});}).then(function(T){
+        if(T&&T.rows.length>=3){
+          return leerCabecera(w,T.img,T.cab).catch(function(){return null;}).then(function(cb){T.cabecera=cb;
+          var hc=document.createElement("canvas");hc.width=T.img.width;hc.height=Math.max(10,T.cab);hc.getContext("2d").drawImage(T.img,0,0);
+          return w.setParameters({tessedit_pageseg_mode:"6",tessedit_char_whitelist:""}).then(function(){return w.recognize(hc);}).then(function(rh){tablas.push(T);cabeceras.push(rh.data.text);});});
+        }
+        return w.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1",tessedit_char_whitelist:""}).then(function(){return prepImg(f);}).then(function(c){return w.recognize(c);}).then(function(r){
         var t=r.data.text;if(parseOCR(t).rows.length>=3){texto.push(t);return;}
         return w.setParameters({tessedit_pageseg_mode:"3",preserve_interword_spaces:"0"}).then(function(){return prepCard(f);}).then(function(c){return w.recognize(c,{},{blocks:true}).then(function(r2){
           var L=[];(r2.data.blocks||[]).forEach(function(b){b.paragraphs.forEach(function(pg){pg.lines.forEach(function(l){L.push({t:l.text.trim(),y:(l.bbox.y0+l.bbox.y1)/2,syms:[].concat.apply([],l.words.map(function(wd){return wd.symbols.map(function(sy){return[sy.text,sy.bbox.x0,sy.bbox.x1];});}))});});});});
           L.sort(function(a,b){return a.y-b.y;});var cd=parseCard(L,c.height);if(cd)card=cd;else texto.push(t);});});
-      });});
+      });});});
     return p;
   }).then(function(){
     var t=texto.join("\n"),res=t?Object.assign(parseOCR(t),{text:t}):null;
+    if(tablas.length){// Lectura por celdas: tiene prioridad sobre el texto.
+      var rows=[],seen={},tot=null,totMin=null;
+      tablas.forEach(function(T){T.rows.forEach(function(x){if(!seen[x.num]){seen[x.num]=1;rows.push(x);}});if(T.tot!==null)tot=T.tot;if(T.totMin)totMin=T.totMin;});
+      var ct=cabeceras.join("\n");
+      var riv=null,reN=nuestroRe();tablas.forEach(function(T){var cb=T.cabecera;if(!cb||riv!==null)return;var iN=re2(cb[0].nombre)?0:re2(cb[1].nombre)?1:(tot!==null&&cb[0].pts===tot?0:tot!==null&&cb[1].pts===tot?1:-1);if(iN>=0)riv=cb[1-iN].pts;});
+      function re2(t){return reN.test(t||"");}
+      if(riv===null)riv=rivalCabecera(ct,tot);
+      res={rows:rows,map:{min:0,pts:1,fal:-1},tot:tot,totMin:totMin,rival:riv,text:ct+"\n"+rows.map(function(x){return x.num+" "+x.name+"  "+x.nums.join("  ");}).join("\n")+(tot!==null?"\nTOTALES "+(totMin?fmmss(totMin):"")+"  "+tot:"")};
+    }
     if(res&&!res.rows.length&&card)res=null;
     if(!m){
       if(!card){ui.ocr={busy:false,err:"Para crear un partido necesito la captura de la ficha del partido (la lista de la jornada, con fecha y resultado)."};rerenderKeepScroll();return;}
@@ -1136,7 +1228,7 @@ function vSettings(){
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recalpas" style="margin-bottom:8px">Añadir también los partidos ya jugados</button><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.18<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.19<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
