@@ -1171,7 +1171,9 @@ function vRoster(){
   sortedRoster().forEach(function(p){
     h+='<div class="pl"><input class="inp" style="width:64px;margin:0;text-align:center;font-weight:900" inputmode="numeric" data-pn="'+p.id+'" value="'+p.num+'" aria-label="Dorsal"><input class="inp" style="margin:0;flex:1;min-width:0" data-pp="'+p.id+'" value="'+esc(p.name)+'" autocomplete="off" aria-label="Nombre">'+(ui.confirm==="p"+p.id?'<button class="btn danger" style="padding:9px 10px" data-a="delp" data-v="'+p.id+'">¿Quitar?</button>':'<button class="btn ghost" style="padding:9px 12px" data-a="askdelp" data-v="'+p.id+'" aria-label="Quitar a '+esc(p.name)+'">✕</button>')+'</div>';
   });
-  return h+'</div><button class="btn dark block" data-a="addp">Añadir jugador</button><p class="hint">Los cambios de dorsal se reordenan al salir de esta pantalla.</p>';
+  h+='</div><button class="btn dark block" data-a="addp">Añadir jugador</button><p class="hint">Los cambios de dorsal se reordenan al salir de esta pantalla.</p>';
+  h+='<div class="card"><h2>Pegar lista de jugadores</h2><p class="sub" style="margin:0 0 8px">Un jugador por línea, con el dorsal entre paréntesis o al final. Ejemplo: «Luis Martín García (8)».</p><textarea class="inp" id="plist" rows="6" style="width:100%;font-size:15px" placeholder="Nombre Apellidos (dorsal)"></textarea><button class="btn block" data-a="plist" style="margin-top:8px">Añadir a la plantilla</button></div>';
+  return h;
 }
 function vRules(){
   var inf=ui.rf==="inf",R=inf?S.rulesInf:S.rules,g=inf?3:5,maxJ=g-R.minDescanso,rs,src;
@@ -1228,7 +1230,7 @@ function vSettings(){
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recalpas" style="margin-bottom:8px">Añadir también los partidos ya jugados</button><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.19<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.20<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
@@ -1289,6 +1291,16 @@ document.addEventListener("click",function(e){
       if(b.dataset.scope==="obj"){var o=m.obj[v];o.ev=o.ev===b.dataset.e?"":b.dataset.e;}
       else{if(!m.ind[v])m.ind[v]={t:"",ev:""};m.ind[v].ev=m.ind[v].ev===b.dataset.e?"":b.dataset.e;}
       break;
+    case"plist":(function(){var t=($("plist")||{}).value||"",add=0,dup=[],bad=[];
+      t.split(/\n+/).forEach(function(l){l=l.replace(/\t/g," ").trim();if(!l)return;l=l.replace(/^\s*\d{0,2}\s*[.)\-–·]\s*/,"");
+        var q=/^(.*?)\s*\(\s*(\d{1,2})\s*\)\s*$/.exec(l)||/^(.*?)\s+(\d{1,2})\s*$/.exec(l);
+        if(!q||!q[1].trim()){bad.push(l);return;}
+        var num=+q[2],name=q[1].replace(/\s+/g," ").trim();
+        if(S.roster.some(function(p){return p.num===num;})){dup.push(num);return;}
+        S.seq=(S.seq||S.roster.length)+1;S.roster.push({id:"p"+S.seq+"x"+Date.now()+add,num:num,name:name});add++;});
+      if(add)save();
+      toast(add+(add===1?" jugador añadido":" jugadores añadidos")+(dup.length?" · dorsales ya usados: "+dup.join(", "):"")+(bad.length?" · líneas sin dorsal: "+bad.length:""));
+      if(add&&$("plist"))$("plist").value="";})();break;
     case"addp":S.seq=(S.seq||S.roster.length)+1;var mx=0;S.roster.forEach(function(p){if(p.num>mx)mx=p.num;});S.roster.push({id:"p"+S.seq+"x"+Date.now(),num:mx+1,name:"Jugador nuevo"});break;
     case"askdelp":ui.confirm="p"+v;break;
     case"delp":S.roster=S.roster.filter(function(p){return p.id!==v;});break;
