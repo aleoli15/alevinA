@@ -291,6 +291,23 @@ table.est tr.rv td{color:var(--mute)}
 .split{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:16px;align-items:start}
 .split>.izq{position:sticky;top:76px;max-height:calc(100vh - 160px);overflow:auto;padding-right:2px}
 .split>.izq .m.on{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--red)}
+
+.calh{display:flex;align-items:center;justify-content:space-between;background:var(--board);color:#fff;border-radius:12px;padding:6px;margin-bottom:8px;border-bottom:3px solid var(--red)}
+.calh b{font-size:15px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--amb)}
+.calh .btn{background:#1c1c1c;color:#fff;border-color:#444;font-size:18px;padding:4px 14px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:10px}
+.cdw{text-align:center;font-size:10.5px;font-weight:900;letter-spacing:.06em;color:var(--mute);padding:2px 0}
+.cd{background:#fff;border:1px solid var(--line);border-radius:8px;min-height:62px;padding:3px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.cd.vac{background:transparent;border:0}
+.cd.hoy{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.cdn{font-size:11px;font-weight:800;color:var(--mute);line-height:1}
+.cd.con .cdn{color:var(--ink)}
+.cm{display:block;width:100%;border:0;border-radius:5px;background:var(--ink);color:#fff;padding:3px 2px;text-align:center;line-height:1.1;min-width:0}
+.cm .cr{display:block;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm .ch{display:block;font-size:10.5px;font-weight:800;color:var(--amb)}
+.cm.g{border-bottom:3px solid var(--red)}.cm.p{border-bottom:3px solid #777}.cm.e{border-bottom:3px solid var(--amb)}
+.cm.inf{box-shadow:inset 3px 0 0 #3d8bfd}
+@media (min-width:700px){.cd{min-height:84px;padding:5px}.cm .cr{font-size:11px}.cm .ch{font-size:12px}.cdn{font-size:12.5px}}
 @media (prefers-reduced-motion:no-preference){.cell,.chk,.ev button{transition:background .12s}}
 .t3{flex:none;width:26px;height:26px;border-radius:7px;border:1.5px solid #b9bbbd;background:#fff;color:#9a9da0;font-weight:900;font-size:13px;margin-right:6px;padding:0;line-height:1}
 .t3.on{background:var(--red);border-color:var(--red);color:#fff}
@@ -685,7 +702,8 @@ function render(){
     return'<button data-a="tab" data-v="'+x[0]+'" class="'+(ui.tab===x[0]||(x[0]==="ajustes"&&ui.tab==="normativa")?"on":"")+'">'+x[1]+'</button>';}).join("");
   var h="";
   if(saveFail)h+='<div class="estado bad"><b>No se pueden guardar los datos</b>Este navegador no permite almacenamiento. Los cambios se perderán al cerrar.</div>';
-  if(ui.tab==="partidos")h+=dos?'<div class="split"><div class="izq">'+vList()+'</div><div class="der">'+(m?vMatch(m):'<div class="card empty"><b>Elige un partido</b><br>Toca un partido de la lista para verlo aquí.</div>')+'</div></div>':m?vMatch(m):vList();
+  ui.calGrande=dos&&!m&&ui.lt==="cal";
+  if(ui.tab==="partidos")h+=dos?'<div class="split"><div class="izq">'+vList()+'</div><div class="der">'+(m?vMatch(m):ui.calGrande?vCal():'<div class="card empty"><b>Elige un partido</b><br>Toca un partido de la lista para verlo aquí.</div>')+'</div></div>':m?vMatch(m):vList();
   else if(ui.tab==="temporada")h+=ui.pid?vFicha(ui.pid):vTemporada()+'<button class="btn ghost block" data-a="xlsx" style="margin-top:4px">Exportar temporada a Excel</button>';
   else if(ui.tab==="plantilla")h+=vRoster();
   else if(ui.tab==="normativa")h+=vRules();
@@ -737,11 +755,35 @@ function finBtn(m){
   if(m.fin)return'<button class="btn ghost block" data-a="fin" data-v="0" style="margin-top:12px">Reabrir partido</button>';
   return ui.confirm==="fin"?'<button class="btn danger block" data-a="fin" data-v="1" style="margin-top:12px">¿Seguro? Pasar a finalizados</button>':'<button class="btn dark block" data-a="askfin" style="margin-top:12px">Finalizar partido</button>';
 }
+/* ---- Calendario mensual de partidos ---- */
+var MESL=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+function vCal(){
+  if(!ui.calM){var nx=S.matches.filter(function(m){return!esFin(m)&&m.fecha;}).map(function(m){return m.fecha;}).sort()[0]||hoy();ui.calM=nx.slice(0,7);}
+  var y=+ui.calM.slice(0,4),mo=+ui.calM.slice(5,7)-1,first=new Date(y,mo,1),dias=new Date(y,mo+1,0).getDate(),off=(first.getDay()+6)%7,hy=hoy();
+  var por={};S.matches.forEach(function(m){if(m.fecha&&m.fecha.slice(0,7)===ui.calM)(por[m.fecha]=por[m.fecha]||[]).push(m);});
+  var n=0;Object.keys(por).forEach(function(k){n+=por[k].length;});
+  var h='<div class="calh"><button class="btn ghost sm" data-a="calm" data-d="-1" aria-label="Mes anterior">‹</button><b>'+MESL[mo]+' '+y+'</b><button class="btn ghost sm" data-a="calm" data-d="1" aria-label="Mes siguiente">›</button></div>';
+  h+='<div class="cal" role="grid" aria-label="Partidos de '+MESL[mo]+'">'+["L","M","X","J","V","S","D"].map(function(d){return'<div class="cdw">'+d+'</div>';}).join("");
+  for(var i=0;i<off;i++)h+='<div class="cd vac"></div>';
+  for(var d=1;d<=dias;d++){
+    var f=y+"-"+("0"+(mo+1)).slice(-2)+"-"+("0"+d).slice(-2),ms=(por[f]||[]).sort(function(a,b){return(a.hora||"").localeCompare(b.hora||"");});
+    h+='<div class="cd'+(f===hy?" hoy":"")+(ms.length?" con":"")+'"><span class="cdn">'+d+'</span>';
+    ms.forEach(function(m){var t=total(m),fin=esFin(m)&&t[0]+t[1]>0,inf=F(m).grupo==="inf";
+      h+='<button class="cm'+(fin?(t[0]>t[1]?" g":t[0]<t[1]?" p":" e"):"")+(inf?" inf":"")+'" data-a="abrir" data-v="'+m.id+'" aria-label="'+esc((m.rival||"Partido")+", "+d+" de "+MESL[mo])+'"><span class="cr">'+esc(abrev(m.rival))+'</span><span class="ch mono">'+(fin?t[0]+"-"+t[1]:esc(m.hora||(m.cond==="V"?"Fuera":"Casa")))+'</span></button>';});
+    h+='</div>';
+  }
+  h+='</div>';
+  h+='<p class="hint">'+(n?n+(n===1?" partido":" partidos")+' este mes. ':'Sin partidos este mes. ')+'Toca un partido para abrirlo.'+(ligas().length>1?' Los de la Liga Infantil llevan una línea azul.':'')+'</p>';
+  if(ui.calM!==hy.slice(0,7))h+='<button class="btn ghost block" data-a="calhoy">Volver a este mes</button>';
+  return h;
+}
+function abrev(r){var G=/^(cb|cd|cdb|c\.b\.|c\.d\.|club|baloncesto|basket|fundaci[oó]n|ad|ud|de|del|la|el|los|las|y)$/i,w=String(r||"?").replace(/[,]/g," ").trim().split(/\s+/).filter(function(x){return!G.test(x);});if(!w.length)return String(r||"?");return w[0].length<=4&&w[1]?w[0]+" "+w[1]:w[0];}
 function vList(){
-  var prox=S.matches.filter(function(m){return!esFin(m);}),fin=S.matches.filter(esFin),lt=ui.lt==="fin"?"fin":"prox";
+  var prox=S.matches.filter(function(m){return!esFin(m);}),fin=S.matches.filter(esFin),lt=ui.lt==="fin"?"fin":ui.lt==="cal"?"cal":"prox";
   var h='<div class="row" style="margin-bottom:12px"><button class="btn" data-a="nuevo" style="flex:1">Nuevo partido</button><label class="btn ghost" style="flex:1;text-align:center'+(ui.ocr&&ui.ocr.busy?';opacity:.6;pointer-events:none':'')+'">'+(ui.ocr&&ui.ocr.busy&&!ui.mid?esc(ui.ocr.msg||"Leyendo…"):"Desde capturas de FAB")+'<input type="file" id="ocrnew" accept="image/*" multiple hidden></label></div>';
   if(ui.ocr&&ui.ocr.err&&!ui.mid)h+='<div class="estado bad" style="margin-bottom:12px">'+esc(ui.ocr.err)+'</div>';
-  h+='<div class="seg"><button data-a="lt" data-v="prox" class="'+(lt==="prox"?"on":"")+'">Próximos · '+prox.length+'</button><button data-a="lt" data-v="fin" class="'+(lt==="fin"?"on":"")+'">Finalizados · '+fin.length+'</button></div>';
+  h+='<div class="seg"><button data-a="lt" data-v="prox" class="'+(lt==="prox"?"on":"")+'">Próximos · '+prox.length+'</button><button data-a="lt" data-v="fin" class="'+(lt==="fin"?"on":"")+'">Finalizados · '+fin.length+'</button><button data-a="lt" data-v="cal" class="'+(lt==="cal"?"on":"")+'">Calendario</button></div>';
+  if(lt==="cal")return h+(ui.calGrande?'<div class="card empty">El calendario está a la derecha.<br>Toca un partido para abrirlo.</div>':vCal());
   var ms=lt==="prox"?prox:fin;
   if(!ms.length)return h+'<div class="card empty">'+(lt==="prox"?'<b>No hay partidos próximos</b><br>Crea uno para preparar la convocatoria y los periodos.':'<b>Aún no hay partidos finalizados</b><br>Un partido pasa aquí al pulsar «Finalizar partido» o al día siguiente de jugarse.')+'</div>';
   ms=ms.slice().sort(function(a,b){var x=(a.fecha||"9999")+(a.hora||""),y=(b.fecha||"9999")+(b.hora||"");return lt==="prox"?x.localeCompare(y):y.localeCompare(x);});
@@ -1343,7 +1385,7 @@ function vSettings(){
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recalpas" style="margin-bottom:8px">Añadir también los partidos ya jugados</button><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.24<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.25<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
@@ -1368,6 +1410,8 @@ document.addEventListener("click",function(e){
     case"sec":ui.sec=v;keep=false;break;
     case"cond":m.cond=v;break;
     case"lt":ui.lt=v;render();return;
+    case"calm":(function(){var y=+ui.calM.slice(0,4),mo=+ui.calM.slice(5,7)-1+(+b.dataset.d);if(mo<0){mo=11;y--;}if(mo>11){mo=0;y++;}ui.calM=y+"-"+("0"+(mo+1)).slice(-2);})();break;
+    case"calhoy":ui.calM=hoy().slice(0,7);break;
     case"askfin":ui.confirm="fin";break;
     case"fin":m.fin=v==="1";if(m.fin){toast("Partido finalizado");ui.mid=null;ui.lt="fin";keep=false;}break;
     case"askdel":ui.confirm="del";break;
