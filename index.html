@@ -1178,10 +1178,11 @@ function vRoster(){
   h+='<div class="card"><h2>Pegar lista de jugadores</h2><p class="sub" style="margin:0 0 8px">Un jugador por línea, con el dorsal entre paréntesis o al final. Ejemplo: «Luis Martín García (8)».</p><textarea class="inp" id="plist" rows="6" style="width:100%;font-size:15px" placeholder="Nombre Apellidos (dorsal)"></textarea><button class="btn block" data-a="plist" style="margin-top:8px">Añadir a la plantilla</button></div>';
   return h;
 }
+function ligasHTML(){return'<p class="sub" style="margin:0 0 8px">Ligas que juega el equipo. Solo aparecerán esas en los partidos, la temporada y la normativa.</p><div class="lv">'+[["mini","LIGA ALEVÍN"],["inf","LIGA INFANTIL"]].map(function(x){return'<button data-a="liga" data-v="'+x[0]+'" class="'+(juega(x[0])?"on":"")+'">'+(juega(x[0])?"✓ ":"")+x[1]+'</button>';}).join("")+'</div>';}
 function vRules(){
   if(ui.rf==="inf"&&!juega("inf"))ui.rf="mini";if(ui.rf!=="inf"&&!juega("mini"))ui.rf="inf";
   var inf=ui.rf==="inf",R=inf?S.rulesInf:S.rules,g=inf?3:5,maxJ=g-R.minDescanso,rs,src;
-  var h='<div class="card"><h2>Competiciones del equipo</h2><p class="sub" style="margin:0 0 10px">Marca las ligas que juega tu equipo. Solo aparecerán esas en los partidos, la temporada y la normativa.</p><div class="lv">'+[["mini","LIGA ALEVÍN"],["inf","LIGA INFANTIL"]].map(function(x){return'<button data-a="liga" data-v="'+x[0]+'" class="'+(juega(x[0])?"on":"")+'">'+(juega(x[0])?"✓ ":"")+x[1]+'</button>';}).join("")+'</div></div>';
+  var h='<div class="card"><h2>Competiciones del equipo</h2>'+ligasHTML()+'</div>';
   if(ligas().length>1)h+='<div class="seg"><button data-a="rf" data-v="mini" class="'+(inf?"":"on")+'">Minibasket · Liga Alevín</button><button data-a="rf" data-v="inf" class="'+(inf?"on":"")+'">Infantil</button></div>';
   if(inf){
     rs=[
@@ -1231,11 +1232,11 @@ function vSettings(){
   var h='<div class="card"><h2>Cuenta y sincronización</h2><div class="rule"><b>Usuario</b><p>'+esc(ui.user)+'</p></div><div class="rule"><b>Estado</b><p id="synctxt">'+esc(ui.syncTxt)+'</p></div><div class="row" style="margin-top:10px">'+(ui.confirm==="out"?'<button class="btn danger" data-a="salir" style="flex:1">¿Seguro? Cerrar sesión</button>':'<button class="btn ghost" data-a="asksalir" style="flex:1">Cerrar sesión</button>')+'</div></div>';
   h+='<div class="card"><h2>Copia de seguridad</h2><p class="sub" style="margin:0 0 10px">Los datos se sincronizan entre los dispositivos del equipo. Importar una copia sustituye los datos de todos.</p><div class="row"><button class="btn dark" data-a="exportar" style="flex:1">Exportar copia</button><label class="btn ghost" style="flex:1;text-align:center">Importar copia<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>';
   h+='<div class="card"><h2>Partidos del calendario</h2><p class="sub" style="margin:0 0 10px">Añade los partidos de un archivo de calendario. Los que ya existan (misma fecha y rival) no se duplican.</p><label class="btn ghost block" style="text-align:center">Importar partidos<input type="file" id="impm" accept="application/json,.json" hidden></label></div>';
-  h+='<div class="card"><h2>Equipo y normativa</h2><label class="f" style="margin-bottom:12px">Nombre del equipo en marcador y mensajes<input type="text" data-team="nombre" value="'+esc(equipo())+'" autocomplete="off"></label><button class="btn ghost block" data-a="tab" data-v="normativa">Ver normativa y valores</button></div>';
+  h+='<div class="card"><h2>Equipo y normativa</h2><label class="f" style="margin-bottom:12px">Nombre del equipo en marcador y mensajes<input type="text" data-team="nombre" value="'+esc(equipo())+'" autocomplete="off"></label><label class="f">Competiciones</label>'+ligasHTML()+'<button class="btn ghost block" data-a="tab" data-v="normativa" style="margin-top:12px">Ver normativa y valores</button></div>';
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recalpas" style="margin-bottom:8px">Añadir también los partidos ya jugados</button><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.21<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.22<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
