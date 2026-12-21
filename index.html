@@ -391,6 +391,36 @@ function minutosDe(m){
   });
   return out;
 }
+/* ---- Exportar la temporada a Excel (.xlsx) ---- */
+function exportarExcel(){
+  toast("Preparando el Excel…");
+  cargarLib("vendor/xlsx.mini.min.js","XLSX").then(function(){
+    var st=stats(null),R=sortedRoster(),ms=S.matches.filter(jugado).sort(function(a,b){return(a.fecha+(a.hora||"")).localeCompare(b.fecha+(b.hora||""));});
+    var fF=function(f){return f?f.split("-").reverse().join("/"):"";},r1=function(x){return Math.round(x*10)/10;};
+    // Hoja 1: jugadores
+    var J=[["Dorsal","Jugador","Convocatorias","Desconvocatorias","Minutos","Minutos por partido",(ligas().length>1?"Periodos jugados":"Sextos jugados"),"Sale de inicio","Faltas","Puntos (FAB)","Puntos por partido"]];
+    R.forEach(function(p){var o=st.pl[p.id];J.push([p.num,p.name,o.conv,o.desc,r1(o.min),o.conv?r1(o.min/o.conv):0,o.per,o.ini,o.fal,o.nPts?o.pts:"",o.nPts?r1(o.pts/o.nPts):""]);});
+    // Hoja 2: partidos
+    var P=[["Fecha","Hora","Competición","Jornada","Rival","Local/Visitante","Resultado","Nosotros","Rival","Parciales","Convocados","Datos FAB"]];
+    ms.forEach(function(m){var t=total(m),X=F(m),pc=[];for(var i=0;i<X.n;i++){var y=pts(m,i);if(y[0]+y[1]>0)pc.push(y[0]+"-"+y[1]);}
+      P.push([fF(m.fecha),m.hora||"",m.comp||"",m.jornada||"",m.rival||"",m.cond==="V"?"Visitante":"Local",t[0]+t[1]>0?(t[0]>t[1]?"Ganado":t[0]<t[1]?"Perdido":"Empate"):"",t[0]+t[1]>0?t[0]:"",t[0]+t[1]>0?t[1]:"",pc.join(" · "),convocados(m).length,tieneOfi(m)?"Sí":""]);});
+    // Hojas 3 y 4: minutos y puntos por partido (jugador × partido)
+    var head=["Dorsal","Jugador"].concat(ms.map(function(m){return fF(m.fecha).slice(0,5)+" "+(m.rival||"");})),M=[head.concat(["Total"])],Q=[head.concat(["Total"])];
+    var mins=ms.map(minutosDe);
+    R.forEach(function(p){var rm=[p.num,p.name],rq=[p.num,p.name],tm=0,tq=0;
+      ms.forEach(function(m,i){var c=m.conv[p.id],v=mins[i][p.id];rm.push(c?r1(v||0):"—");if(c)tm+=v||0;var q=ofNum(((m.ofi||{})[p.id]||{}).pts);rq.push(c?(q===null?"":q):"—");if(q)tq+=q;});
+      M.push(rm.concat([r1(tm)]));Q.push(rq.concat([tq]));});
+    var wb=XLSX.utils.book_new();
+    [[J,"Jugadores",[7,28,14,16,10,18,16,14,8,13,17]],[P,"Partidos",[11,7,18,9,26,15,11,10,8,26,12,10]],[M,"Minutos por partido",null],[Q,"Puntos por partido",null]].forEach(function(x){
+      var ws=XLSX.utils.aoa_to_sheet(x[0]);ws["!cols"]=(x[2]||[7,28].concat(ms.map(function(){return 14;})).concat([8])).map(function(w){return{wch:w};});ws["!freeze"]={xSplit:2,ySplit:1};XLSX.utils.book_append_sheet(wb,ws,x[1]);});
+    var nom="Temporada_"+(etiqueta().replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+/g,"_"))+"_"+hoy()+".xlsx";
+    var out=XLSX.write(wb,{bookType:"xlsx",type:"array"}),blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    var file=null;try{file=new File([blob],nom,{type:blob.type});}catch(e){}
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:nom}).catch(function(){});
+    else{var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);}
+  }).catch(function(){toast("No se ha podido preparar el Excel. Comprueba la conexión la primera vez.");});
+}
+function cargarLib(src,glob){return new Promise(function(ok,ko){if(window[glob])return ok();var s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s);});}
 function stats(grupo,excluir){
   var ms=S.matches.filter(function(m){return m!==excluir&&jugado(m)&&(!grupo||F(m).grupo===grupo);});
   ms.sort(function(a,b){return(a.fecha+(a.hora||"")).localeCompare(b.fecha+(b.hora||""));});
@@ -606,7 +636,7 @@ function render(){
   var h="";
   if(saveFail)h+='<div class="estado bad"><b>No se pueden guardar los datos</b>Este navegador no permite almacenamiento. Los cambios se perderán al cerrar.</div>';
   if(ui.tab==="partidos")h+=m?vMatch(m):vList();
-  else if(ui.tab==="temporada")h+=ui.pid?vFicha(ui.pid):vTemporada();
+  else if(ui.tab==="temporada")h+=ui.pid?vFicha(ui.pid):vTemporada()+'<button class="btn ghost block" data-a="xlsx" style="margin-top:4px">Exportar temporada a Excel</button>';
   else if(ui.tab==="plantilla")h+=vRoster();
   else if(ui.tab==="normativa")h+=vRules();
   else h+=vSettings();
@@ -1230,13 +1260,14 @@ function invCard(){
 }
 function vSettings(){
   var h='<div class="card"><h2>Cuenta y sincronización</h2><div class="rule"><b>Usuario</b><p>'+esc(ui.user)+'</p></div><div class="rule"><b>Estado</b><p id="synctxt">'+esc(ui.syncTxt)+'</p></div><div class="row" style="margin-top:10px">'+(ui.confirm==="out"?'<button class="btn danger" data-a="salir" style="flex:1">¿Seguro? Cerrar sesión</button>':'<button class="btn ghost" data-a="asksalir" style="flex:1">Cerrar sesión</button>')+'</div></div>';
+  h+='<div class="card"><h2>Exportar a Excel</h2><p class="sub" style="margin:0 0 10px">Toda la temporada en una hoja de cálculo: jugadores, partidos, y minutos y puntos de cada uno partido a partido.</p><button class="btn block" data-a="xlsx">Descargar Excel de la temporada</button></div>';
   h+='<div class="card"><h2>Copia de seguridad</h2><p class="sub" style="margin:0 0 10px">Los datos se sincronizan entre los dispositivos del equipo. Importar una copia sustituye los datos de todos.</p><div class="row"><button class="btn dark" data-a="exportar" style="flex:1">Exportar copia</button><label class="btn ghost" style="flex:1;text-align:center">Importar copia<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>';
   h+='<div class="card"><h2>Partidos del calendario</h2><p class="sub" style="margin:0 0 10px">Añade los partidos de un archivo de calendario. Los que ya existan (misma fecha y rival) no se duplican.</p><label class="btn ghost block" style="text-align:center">Importar partidos<input type="file" id="impm" accept="application/json,.json" hidden></label></div>';
   h+='<div class="card"><h2>Equipo y normativa</h2><label class="f" style="margin-bottom:12px">Nombre del equipo en marcador y mensajes<input type="text" data-team="nombre" value="'+esc(equipo())+'" autocomplete="off"></label><label class="f">Competiciones</label>'+ligasHTML()+'<button class="btn ghost block" data-a="tab" data-v="normativa" style="margin-top:12px">Ver normativa y valores</button></div>';
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recalpas" style="margin-bottom:8px">Añadir también los partidos ya jugados</button><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.22<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.23<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
@@ -1298,6 +1329,7 @@ document.addEventListener("click",function(e){
       else{if(!m.ind[v])m.ind[v]={t:"",ev:""};m.ind[v].ev=m.ind[v].ev===b.dataset.e?"":b.dataset.e;}
       break;
     case"liga":(function(){var l=ligas().slice(),i=l.indexOf(v);if(i>=0){if(l.length===1){toast("El equipo tiene que jugar al menos una liga");return;}l.splice(i,1);}else l.push(v);l.sort(function(a,b){return a==="mini"?-1:1;});S.ligas=l;if(v==="inf"&&i<0)ui.rf="inf";save();toast((i>=0?"Quitada ":"Añadida ")+(v==="inf"?"la Liga Infantil":"la Liga Alevín"));})();break;
+    case"xlsx":exportarExcel();return;
     case"plist":(function(){var t=($("plist")||{}).value||"",add=0,dup=[],bad=[];
       t.split(/\n+/).forEach(function(l){l=l.replace(/\t/g," ").trim();if(!l)return;l=l.replace(/^\s*\d{0,2}\s*[.)\-–·]\s*/,"");
         var q=/^(.*?)\s*\(\s*(\d{1,2})\s*\)\s*$/.exec(l)||/^(.*?)\s+(\d{1,2})\s*$/.exec(l);
