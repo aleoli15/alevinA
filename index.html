@@ -333,11 +333,14 @@ function equipo(){return S.nombre||(esAlevinA()?"Alevín A Masc":etiqueta());}
 function esAlevinA(){return!A.teamId||A.teamId==="alevin-a";}
 function etiqueta(){return S.titulo||(esAlevinA()?"Alevín A":"Mi equipo");}
 function subT(){return etiqueta()+" · Temporada 2026/27";}
+/* Competiciones que juega el equipo: "mini" (Liga Alevín) y/o "inf" (Liga Infantil). */
+function ligas(){var l=Array.isArray(S.ligas)&&S.ligas.length?S.ligas:(esAlevinA()?["mini","inf"]:["mini"]);return l;}
+function juega(f){return ligas().indexOf(f)>=0;}
 /* Formato del partido: "mini" (6 sextos), "inf" (4 periodos) o "libre" (sin comprobar normativa). */
 function fmt(m){
   if(m.formato)return m.formato;
   if(/infantil/i.test(m.comp||""))return"inf";
-  return m.norma===false?"libre":"mini";
+  return m.norma===false?"libre":(!juega("mini")&&juega("inf")?"inf":"mini");
 }
 function F(m){
   var f=fmt(m),four=f==="inf"||(f==="libre"&&/infantil/i.test(m.comp||"")),n=four?4:6;
@@ -1002,7 +1005,7 @@ function vDatos(m){
   h+=fld("Hora","hora","time",m.hora)+fld("Llegada","llegada","time",m.llegada);
   h+=fld("Competición","comp","text",m.comp,"w2",'autocomplete="off"')+fld("Lugar","lugar","text",m.lugar,"w2",'autocomplete="off"');
   var ff=fmt(m);
-  h+='<div class="w2"><label class="f">Formato y normativa</label><div class="lv">'+[["mini","MINIBASKET"],["inf","INFANTIL"],["libre","LIBRE"]].map(function(x){return'<button data-a="fmt" data-v="'+x[0]+'" class="'+(ff===x[0]?"on":"")+'">'+x[1]+'</button>';}).join("")+'</div></div>';
+  h+='<div class="w2"><label class="f">Formato y normativa</label><div class="lv">'+[["mini","MINIBASKET"],["inf","INFANTIL"],["libre","LIBRE"]].filter(function(x){return x[0]==="libre"||juega(x[0])||ff===x[0];}).map(function(x){return'<button data-a="fmt" data-v="'+x[0]+'" class="'+(ff===x[0]?"on":"")+'">'+x[1]+'</button>';}).join("")+'</div></div>';
   h+='</div><p class="hint">Minibasket: 6 sextos, mínimos en los 5 primeros. Infantil: 4 periodos, mínimos en los 3 primeros. Libre: sin comprobar. La llegada se calcula 45 minutos antes de la hora; puedes cambiarla a mano.</p></div>';
   h+='<div class="row"><button class="btn dark" data-a="sec" data-v="conv" style="flex:1">Ir a convocatoria</button>';
   h+=ui.confirm==="del"?'<button class="btn danger" data-a="borrar">¿Seguro? Eliminar</button>':'<button class="btn danger" data-a="askdel">Eliminar partido</button>';
@@ -1090,7 +1093,7 @@ function lpRow(m,p,cur,dentro,P){
 }
 function vTemporada(){
   var tf=ui.tf||"",st=stats(tf||null),h="",R=sortedRoster(),ord=ui.ts||"num";
-  h+='<div class="seg">'+[["","Todos"],["mini","Liga Alevín"],["inf","Liga Infantil"]].map(function(x){return'<button data-a="tf" data-v="'+x[0]+'" class="'+(tf===x[0]?"on":"")+'">'+x[1]+'</button>';}).join("")+'</div>';
+  if(ligas().length>1)h+='<div class="seg">'+[["","Todos"],["mini","Liga Alevín"],["inf","Liga Infantil"]].map(function(x){return'<button data-a="tf" data-v="'+x[0]+'" class="'+(tf===x[0]?"on":"")+'">'+x[1]+'</button>';}).join("")+'</div>';
   h+='<div class="kp"><div><b>'+st.n+'</b><span>Partidos jugados</span></div><div><b>'+st.g+'</b><span>Ganados</span></div><div><b>'+st.p+'</b><span>Perdidos</span></div></div>';
   if(!st.n)return h+'<div class="card empty"><b>Aún no hay partidos jugados</b><br>Aquí verás minutos, convocatorias y descansos de cada jugador en cuanto haya partidos con fecha pasada y convocatoria.</div>';
   var mx=0,sum=0,cnt=0;R.forEach(function(p){var o=st.pl[p.id];if(o.min>mx)mx=o.min;if(o.conv){sum+=o.min;cnt++;}});
@@ -1126,7 +1129,7 @@ function vFicha(pid){
     for(i=0;i<n;i++)h+='<div><b>'+o.porPer[i]+'</b><i class="'+(i===n-1?"l":"")+'" style="height:'+(mxp?Math.round(o.porPer[i]/mxp*100):0)+'%"></i><span>'+(i+1)+'º</span></div>';
     h+='</div><p class="hint">Veces que ha jugado cada '+(tf==="inf"?"periodo":"sexto")+' en '+o.conv+(o.conv===1?' partido':' partidos')+' como convocado.</p></div>';
   }else if(o.conv){
-    h+='<p class="hint" style="margin:0 0 12px">Elige Liga Alevín o Liga Infantil en Temporada para ver en qué periodos juega.</p>';
+    if(ligas().length>1)h+='<p class="hint" style="margin:0 0 12px">Elige Liga Alevín o Liga Infantil en Temporada para ver en qué periodos juega.</p>';
   }
   h+='<div class="card"><h2>Partido a partido</h2>';
   if(!o.hist.length)h+='<p class="sub" style="margin:0">Sin partidos.</p>';
@@ -1176,8 +1179,10 @@ function vRoster(){
   return h;
 }
 function vRules(){
+  if(ui.rf==="inf"&&!juega("inf"))ui.rf="mini";if(ui.rf!=="inf"&&!juega("mini"))ui.rf="inf";
   var inf=ui.rf==="inf",R=inf?S.rulesInf:S.rules,g=inf?3:5,maxJ=g-R.minDescanso,rs,src;
-  var h='<div class="seg"><button data-a="rf" data-v="mini" class="'+(inf?"":"on")+'">Minibasket · Liga Alevín</button><button data-a="rf" data-v="inf" class="'+(inf?"on":"")+'">Infantil</button></div>';
+  var h='<div class="card"><h2>Competiciones del equipo</h2><p class="sub" style="margin:0 0 10px">Marca las ligas que juega tu equipo. Solo aparecerán esas en los partidos, la temporada y la normativa.</p><div class="lv">'+[["mini","LIGA ALEVÍN"],["inf","LIGA INFANTIL"]].map(function(x){return'<button data-a="liga" data-v="'+x[0]+'" class="'+(juega(x[0])?"on":"")+'">'+(juega(x[0])?"✓ ":"")+x[1]+'</button>';}).join("")+'</div></div>';
+  if(ligas().length>1)h+='<div class="seg"><button data-a="rf" data-v="mini" class="'+(inf?"":"on")+'">Minibasket · Liga Alevín</button><button data-a="rf" data-v="inf" class="'+(inf?"on":"")+'">Infantil</button></div>';
   if(inf){
     rs=[
       ["Formato","Cuatro periodos de 10 minutos."],
@@ -1230,7 +1235,7 @@ function vSettings(){
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recalpas" style="margin-bottom:8px">Añadir también los partidos ya jugados</button><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.20<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.21<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
@@ -1291,6 +1296,7 @@ document.addEventListener("click",function(e){
       if(b.dataset.scope==="obj"){var o=m.obj[v];o.ev=o.ev===b.dataset.e?"":b.dataset.e;}
       else{if(!m.ind[v])m.ind[v]={t:"",ev:""};m.ind[v].ev=m.ind[v].ev===b.dataset.e?"":b.dataset.e;}
       break;
+    case"liga":(function(){var l=ligas().slice(),i=l.indexOf(v);if(i>=0){if(l.length===1){toast("El equipo tiene que jugar al menos una liga");return;}l.splice(i,1);}else l.push(v);l.sort(function(a,b){return a==="mini"?-1:1;});S.ligas=l;if(v==="inf"&&i<0)ui.rf="inf";save();toast((i>=0?"Quitada ":"Añadida ")+(v==="inf"?"la Liga Infantil":"la Liga Alevín"));})();break;
     case"plist":(function(){var t=($("plist")||{}).value||"",add=0,dup=[],bad=[];
       t.split(/\n+/).forEach(function(l){l=l.replace(/\t/g," ").trim();if(!l)return;l=l.replace(/^\s*\d{0,2}\s*[.)\-–·]\s*/,"");
         var q=/^(.*?)\s*\(\s*(\d{1,2})\s*\)\s*$/.exec(l)||/^(.*?)\s+(\d{1,2})\s*$/.exec(l);
@@ -1426,7 +1432,7 @@ A.teamId=null;A.isAdmin=false;
 A.setTeam=function(id,admin){A.teamId=id;A.isAdmin=!!admin;calHecho=false;ui.eqs=null;titulos();if(ui.auth==="in")render();};
 A.setSync=function(code,txt){ui.sync=code;ui.syncTxt=txt;var d=$("dot");if(d){d.className="dot "+code;d.title=txt;d.setAttribute("aria-label",txt);}var t=$("synctxt");if(t)t.textContent=txt;};
 A.applyRemote=function(team,matches){
-  S.roster=team.roster||[];S.rules=Object.assign({},RULES,team.rules||{});S.rulesInf=Object.assign({},RULES_INF,team.rulesInf||{});S.seq=team.seq||S.roster.length;S.nombre=team.nombre||"";S.calOff=team.calOff||{};S.titulo=team.titulo||"";S.club=!!team.club;titulos();S.matches=matches||[];
+  S.roster=team.roster||[];S.rules=Object.assign({},RULES,team.rules||{});S.rulesInf=Object.assign({},RULES_INF,team.rulesInf||{});S.seq=team.seq||S.roster.length;S.nombre=team.nombre||"";S.calOff=team.calOff||{};S.titulo=team.titulo||"";S.ligas=Array.isArray(team.ligas)?team.ligas:null;S.club=!!team.club;titulos();S.matches=matches||[];
   store();
   if(!calHecho){calHecho=true;setTimeout(importCal,50);}
   if(ui.mid&&!match()){ui.mid=null;}
