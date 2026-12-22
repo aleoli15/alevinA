@@ -734,11 +734,12 @@ function vEquipos(){
     else{
       h+='<div class="eqm">'+(t.miembros.length?t.miembros.map(function(e){return'<span class="chip">'+esc(e)+(ui.confirm==="eqdel:"+e?'<button data-a="eqdel" data-v="'+esc(e)+'" class="x">¿Quitar?</button>':'<button data-a="askeqdel" data-v="'+esc(e)+'" class="x" aria-label="Quitar acceso">×</button>')+'</span>';}).join(""):'<span class="sub">Sin entrenadores todavía.</span>')+'</div>';
       h+='<div class="addx"><input class="inp" type="email" id="eqa_'+esc(t.id)+'" placeholder="Correo de otro entrenador" autocapitalize="none"><button class="btn ghost sm" data-a="eqadd" data-v="'+esc(t.id)+'">Dar acceso</button></div>';
+      if(t.miembros.length)h+='<button class="btn sm block" data-a="eqinv" data-v="'+esc(t.id)+'" style="margin-top:8px">Enviar invitación con los pasos</button>';
     }
     h+='</div>';
   });
   h+='<div class="eqnew"><div class="lb2">Nuevo equipo</div><label class="f">Nombre del equipo<input id="eqn" placeholder="Ej.: Alevín B" autocomplete="off"></label><label class="f">Correo del entrenador<input id="eqe" type="email" autocapitalize="none" placeholder="correo@gmail.com"></label><button class="btn block" data-a="eqnew" '+(ui.eqBusy?"disabled":"")+'>Crear equipo</button></div>';
-  return h+'<p class="hint">Cada entrenador solo ve su equipo: plantilla, partidos y estadísticas. Tú puedes abrir cualquiera desde aquí.</p></div>';
+  return h+'<p class="hint">Cada entrenador solo ve su equipo: plantilla, partidos y estadísticas. Tú puedes abrir cualquiera desde aquí.</p><p class="hint"><b>Importante:</b> crear el equipo solo da acceso a ese correo, no crea su contraseña. El entrenador la crea él mismo la primera vez, con «Primera vez: crear contraseña». Mándale la invitación con los pasos.</p></div>';
 }
 function cargarEquipos(){if(!A.equipos)return;ui.eqBusy=true;ui.eqErr="";A.equipos().then(function(l){ui.eqs=l;ui.eqBusy=false;if(ui.tab==="ajustes")rerenderKeepScroll();},function(e){ui.eqBusy=false;ui.eqErr=(e&&e.code==="permission-denied")?"Falta actualizar las reglas de Firebase para gestionar equipos.":"No se han podido cargar los equipos. Comprueba la conexión.";if(ui.tab==="ajustes")rerenderKeepScroll();});}
 function titulos(){var t=etiqueta();try{document.title="Partidos "+t;var mt=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(mt)mt.setAttribute("content",t);}catch(e){}}
@@ -1385,7 +1386,7 @@ function vSettings(){
   h+=invCard();
   if(A.isAdmin)h+=vEquipos();
   if(esAlevinA())h+='<div class="card"><h2>Calendario</h2><p class="sub" style="margin:0 0 10px">Los partidos del calendario «ALEVIN FCBG» se crean solos. Si borras uno que viene del calendario, no vuelve a aparecer.</p><button class="btn ghost block" data-a="recalpas" style="margin-bottom:8px">Añadir también los partidos ya jugados</button><button class="btn ghost block" data-a="recal">Comprobar calendario ahora</button></div>';
-  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.25<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
+  h+='<div class="card"><h2>Acerca de</h2><p style="margin:0;font-size:14px">Partidos '+esc(etiqueta())+' · versión 1.26<br><span class="sub">'+S.matches.length+' partidos guardados · '+S.roster.length+' jugadores</span></p><div style="margin-top:12px;display:flex;align-items:center;gap:8px;opacity:.7"><img src="ao15.svg" alt="AO15" style="height:22px"><span class="sub" style="font-size:12px">Alejandro Oliva</span></div></div>';
   return h;
 }
 
@@ -1501,6 +1502,9 @@ document.addEventListener("click",function(e){
     case"askofidel":ui.confirm="ofidel";break;
     case"ofidel":if(m){delete m.ofi;save();toast("Estadísticas borradas");}break;
     case"lmode":ui.lemail=($("le")||{}).value||ui.lemail||"";ui.lmode=v;ui.loginErr="";ui.loginInfo="";render();return;
+    case"eqinv":(function(){var t=(ui.eqs||[]).filter(function(x){return x.id===v;})[0];if(!t)return;var url=location.origin+location.pathname.replace(/index\.html$/,"");
+      var txt="Hola, ya tienes acceso a la app de partidos del club para el equipo "+t.titulo+".\n\n1. Abre este enlace en el móvil (en iPhone, con Safari): "+url+"\n2. Para instalarla, pulsa Compartir y «Añadir a pantalla de inicio».\n3. Abre la app, pulsa «Primera vez: crear contraseña», escribe tu correo ("+t.miembros.join(" o ")+") y elige una contraseña de al menos 6 caracteres.\n\nSi ya la creaste y no la recuerdas, pulsa «He olvidado la contraseña» y te llegará un correo para cambiarla (mira también en spam).";
+      if(navigator.share)navigator.share({text:txt}).catch(function(){});else if(navigator.clipboard)navigator.clipboard.writeText(txt).then(function(){toast("Invitación copiada");},function(){toast("No se ha podido copiar");});})();return;
     case"eqload":ui.eqErr="";cargarEquipos();break;
     case"eqopen":if(A.cambiarEquipo){ui.mid=null;A.cambiarEquipo(v);toast("Equipo cambiado");}return;
     case"askeqdel":ui.confirm="eqdel:"+v;break;
